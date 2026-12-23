@@ -1,6 +1,4 @@
-<img src="build/icon.png" width="112" alt="Home Planner icon">
-
-# Home Planner
+<img src="docs/header.png" alt="Home Planner: a flat drawn as a floor plan on the left, rising into a furnished 3D home on the right">
 
 Plan and decorate your home in 2D and 3D, on a Mac or in the browser. Draw rooms or trace a floor plan, try out
 colours and furniture, then walk round and see how it looks at any time of day.

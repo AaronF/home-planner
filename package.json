@@ -1,0 +1,51 @@
+{
+  "name": "home-planner",
+  "productName": "Home Planner",
+  "version": "1.7.2",
+  "description": "Plan and decorate rooms in 2D and 3D",
+  "homepage": "https://github.com/AaronF/home-planner#readme",
+  "bugs": "https://github.com/AaronF/home-planner/issues",
+  "repository": "github:AaronF/home-planner",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base ./",
+    "test": "node test.js",
+    "app": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --mac --arm64 --x64"
+  },
+  "dependencies": {
+    "three": "^0.186.1",
+    "three-gpu-pathtracer": "^0.0.27",
+    "three-mesh-bvh": "^0.9.16"
+  },
+  "devDependencies": {
+    "electron": "^44.13.3",
+    "electron-builder": "^26.15.3",
+    "vite": "^8.4.5"
+  },
+  "build": {
+    "appId": "app.homeplanner",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "category": "public.app-category.lifestyle",
+      "target": "dmg",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  }
+}

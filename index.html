@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home Planner</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <details id="projectmenu" class="menu">
+        <summary title="Switch to another project, start a new one, or open and save files">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 9l7-6 7 6v8H3z"/><path d="M8 17v-5h4v5"/></svg>
+          <span id="project-name"></span>
+          <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
+        </summary>
+        <div class="menu-items from-left">
+          <div id="other-projects"></div>
+          <button id="projects-btn">All projects, or start a new one…</button>
+          <hr>
+          <button id="open">Open a saved file…</button>
+          <button id="openfolder" title="A synced copy or a backup of one: the folder with plan.json, versions.json and models in it">Open a plans folder…</button>
+          <button id="save" title="A file with this plan, its saved versions and 3D models: to back up, share, or open on another computer">Save a copy…</button>
+        </div>
+      </details>
+      <details id="savestatus" class="menu">
+        <summary title="How saving works">Saved</summary>
+        <div class="menu-items from-left save-help">
+          <p><b>Everything saves as you work</b>, <span id="savewhere"></span>. It’s all still there when you come back.</p>
+          <p>To keep a layout you can go back to, open the <b>Project</b> tab and save a version.</p>
+          <p>To back up or share, use <b>Save a copy…</b> in the menu with your project’s name.</p>
+          <p class="note" id="lastsaved">No changes yet.</p>
+        </div>
+      </details>
+    </div>
+    <div class="seg" id="views" role="group" aria-label="View">
+      <button data-view="plan">Plan</button>
+      <button data-view="split">Split</button>
+      <button data-view="3d">3D</button>
+    </div>
+    <div class="bar right">
+      <button id="undo" class="plain square" aria-label="Undo" title="Undo (⌘Z)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3.500 7.500 7 11"/><path d="M4 7.500h8a4.500 4.500 0 010 9H8"/></svg></button>
+      <button id="redo" class="plain square" aria-label="Redo" title="Redo (⇧⌘Z)"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 4l3.500 3.500L13 11"/><path d="M16 7.500H8a4.500 4.500 0 000 9h4"/></svg></button>
+      <details id="export" class="menu">
+        <summary class="button">Export</summary>
+        <div class="menu-items">
+          <button data-export="print">Print the plan, or save a PDF…</button>
+          <button data-export="png">Plan as a picture</button>
+          <hr>
+          <button data-export="outlinePrint">Print walls with measurements…</button>
+          <button data-export="outlinePng">Walls with measurements as a picture</button>
+          <hr>
+          <button data-export="shot">3D view as a picture</button>
+          <button data-export="glb">3D model for Blender (.glb)</button>
+        </div>
+      </details>
+    </div>
+  </header>
+  <div id="work">
+    <nav id="tools" aria-label="Drawing tools">
+      <button data-tool="select" title="Select and move (V)"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M5 3l12 8-5.500 1.200L8.500 18z"/></svg>Select</button>
+      <button data-tool="room" title="Draw a room (R for a rectangle, D corner by corner)"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M3 4h16v14H3zM11 4v6M11 14v4"/></svg>Room</button>
+      <button data-tool="door" title="Click a wall to add a door"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 19V4M2 19h18"/><path d="M4 4a15 15 0 0115 15" stroke-width="1.9" stroke-dasharray="0.01 3.366"/></svg>Door</button>
+      <button data-tool="window" title="Click a wall to add a window"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 3h14v16H4zM11 3v16M4 11h14"/></svg>Window</button>
+      <button data-tool="measure" title="Measure between two points (M)"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M2 7h18v8H2zM6 7v3M10 7v4M14 7v3M18 7v3"/></svg>Measure</button>
+      <button data-tool="note" title="Put a note on the plan, with an arrow if you drag (N)"><svg aria-hidden="true" viewBox="0 0 22 22"><path d="M4 4h14v10l-5 5H4zM13 19v-5h5"/></svg>Note</button>
+    </nav>
+    <main class="split">
+      <section id="plan-pane" aria-label="Floor plan">
+        <canvas id="plan"></canvas>
+        <div id="toolbar">
+          <div class="seg" id="roomshape" role="group" aria-label="Room shape" hidden>
+            <button data-shape="rect">Rectangle</button>
+            <button data-shape="draw">Corner by corner</button>
+          </div>
+          <div id="status" role="status" hidden></div>
+        </div>
+        <div id="levels" class="float bottom-left"></div>
+        <div class="float bottom-right">
+          <span id="coords" hidden></span>
+          <details id="snapmenu" class="menu up">
+            <summary class="button" id="snaplabel" title="Snapping, grid size and locking walls"></summary>
+            <div class="menu-items snap-items">
+              <label class="check"><input type="checkbox" id="snapon" checked> Snap to walls, corners and furniture</label>
+              <div class="seg" id="snap" role="group" aria-label="Grid size">
+                <button data-snap="1">1 cm</button><button data-snap="5">5 cm</button><button data-snap="10">10 cm</button><button data-snap="25">25 cm</button>
+              </div>
+              <p class="note">Hold Shift while dragging to do the opposite for one move.</p>
+              <hr>
+              <label class="check"><input type="checkbox" id="lockwalls"> Lock walls, doors and windows</label>
+              <p class="note">Furniture still moves. You can still type sizes in the side panel.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section id="view-pane" aria-label="3D view">
+        <div class="float top-left" id="focus" hidden><span>Only <b id="focus-name"></b></span><button id="unfocus" title="Show everything again (Esc)">Show whole home</button></div>
+        <div class="float top-right"><button id="viewoptions" aria-pressed="false" title="Light, walls, roof and floors"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 5h7M13 5h3M2 13h3M9 13h7"/><circle cx="11" cy="5" r="2"/><circle cx="7" cy="13" r="2"/></svg>View</button></div>
+        <div class="float bottom-middle" id="viewactions">
+          <button id="walk" title="Walk through at eye height">Walk around</button>
+          <button id="compare" title="Saved versions, or paint colours, side by side">Compare</button>
+          <button id="render" title="A realistic picture of this view, sharpening as you watch">Make a photo</button>
+        </div>
+        <div id="compare-labels" hidden></div>
+        <div id="photo" hidden>
+          <div class="photo-bar">
+            <div class="photo-state"><span id="photo-status"></span><progress id="photo-progress" max="1" value="0" aria-label="How finished the photo is"></progress></div>
+            <label>Brightness <input type="range" id="photo-exposure" min="0.3" max="3" step="0.05" value="1"></label>
+            <select id="photo-quality" aria-label="Quality" title="High works out the light in finer detail, so it takes about four times as long">
+              <option value="1">Standard</option>
+              <option value="2">High</option>
+            </select>
+            <button id="photo-pause">Pause</button>
+            <button id="photo-save">Save image</button>
+            <button id="photo-close">Close</button>
+          </div>
+        </div>
+        <div id="walk-hint" hidden>Click to look around. <b>W A S D</b> or arrow keys walk, Shift goes faster, <b>R</b> makes a photo, <b>Esc</b> stops.</div>
+      </section>
+      <section id="start" aria-label="Start your plan" hidden></section>
+    </main>
+    <aside id="side" aria-label="Details">
+      <nav id="tabs" aria-label="Side panel">
+        <button data-tab="rooms">Rooms</button>
+        <button data-tab="furnish">Furnish</button>
+        <button data-tab="project">Project</button>
+      </nav>
+      <div id="panel"></div>
+    </aside>
+  </div>
+  <dialog id="elev"></dialog>
+  <dialog id="projects-dlg"></dialog>
+  <div id="toasts"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

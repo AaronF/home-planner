@@ -1,3 +1,5 @@
+<img src="build/icon.png" width="112" alt="Home Planner icon">
+
 # Home Planner
 
 Plan and decorate your home in 2D and 3D, on a Mac or in the browser. Draw rooms or trace a floor plan, try out

@@ -3,6 +3,8 @@
 Plan and decorate your home in 2D and 3D, on a Mac or in the browser. Draw rooms or trace a floor plan, try out
 colours and furniture, then walk round and see how it looks at any time of day.
 
+**[Open it in your browser](https://homeplanner.aaronfisher.net)**, best on a computer, or [install the Mac app](#install-the-mac-app).
+
 ![A furnished flat shown as a floor plan and in 3D](docs/app.jpg)
 
 | By day | In the evening |
@@ -31,7 +33,8 @@ The checks are a planning aid, not professional advice. Have a qualified electri
 
 ## Your plans stay with you
 
-Plans save automatically on your own computer and are never uploaded. The Mac app contacts GitHub when it opens, only to
+Plans save automatically on your own computer, or in your own browser, and are never uploaded. Browsers sometimes clear
+old data, so save a copy now and then if you use the website. The Mac app contacts GitHub when it opens, only to
 see if there's a newer version.
 
 - **Using more than one Mac:** in the **Project** tab, choose a folder that syncs, such as iCloud Drive, Google Drive or

@@ -1,7 +1,7 @@
 // The Project tab: saved versions, then a screen each for what to buy, checking the layout and setting up.
 // It's drawn again whenever anything changes, so what's half done (which menu is open, which rooms are
 // ticked) is kept here.
-import { h, icon, dots, segment, choice, backTo } from './dom.js';
+import { h, icon, dots, segment, choice, backTo, keyName } from './dom.js';
 import { area, linkWalls, sunTimes, wallInfo } from './geom.js';
 import { BY_TYPE, ELECTRICS } from './furniture.js';
 import { checkLayout } from './checks.js';
@@ -41,7 +41,7 @@ export function createProjectTab(app, kit) {
         h('div', { class: 'version-text' },
           h('div', { class: 'head' }, h('span', {}, v.name), h('button', { class: 'more', title: 'Rename, copy or delete', 'aria-label': `More for ${v.name}`, 'aria-expanded': String(!!mode), onclick: () => set(mode ? null : 'more') }, dots())),
           h('span', { class: 'note' }, when),
-          h('div', { class: 'row' }, h('button', { onclick: () => kit.openVersion(v), title: 'Undo (⌘Z) flips straight back' }, 'Open'), h('button', { onclick: () => kit.compare(v), title: 'See it next to what’s on screen now' }, 'Compare')))),
+          h('div', { class: 'row' }, h('button', { onclick: () => kit.openVersion(v), title: `Undo (${keyName('⌘Z')}) flips straight back` }, 'Open'), h('button', { onclick: () => kit.compare(v), title: 'See it next to what’s on screen now' }, 'Compare')))),
       mode === 'more' && [
         h('div', { class: 'row even' },
           h('button', { onclick: () => set('name') }, 'Rename'),
@@ -373,7 +373,7 @@ export function createProjectTab(app, kit) {
       h('p', { class: 'note' }, 'The height is from the ground floor up: the ceiling height, plus about 25 cm for the floor between.'),
     ];
   }
-  const keys = (...rows) => h('div', { class: 'lines' }, rows.map(([k, what]) => h('div', { class: 'sun-row' }, h('b', { class: 'note' }, k.split(' ').map((x, i) => [i ? ' ' : '', h('kbd', {}, x)])), h('span', {}, what))));
+  const keys = (...rows) => h('div', { class: 'lines' }, rows.map(([k, what]) => h('div', { class: 'sun-row' }, h('b', { class: 'note' }, keyName(k).split(' ').map((x, i) => [i ? ' ' : '', h('kbd', {}, x)])), h('span', {}, what))));
   const helpPage = () => [
     h('h3', {}, 'Drawing'),
     h('p', {}, 'Rooms snap to each other’s corners, so draw them one at a time and join them up. While drawing, type a length and press Enter to fix a wall exactly. Adding an angle, like 300<30, works too.'),
@@ -384,7 +384,7 @@ export function createProjectTab(app, kit) {
     h('h3', {}, 'Looking round'),
     h('p', {}, 'Scroll to zoom, and drag empty space to move the plan. Double-click a room to see just that one in 3D.'),
     h('h3', {}, 'Keys'),
-    keys(['V', 'Select'], ['R', 'Rectangular room'], ['D', 'Room, corner by corner'], ['M', 'Measure'], ['N', 'Note'], ['⌘ Z', 'Undo'], ['⌘ C', 'Copy, and ⌘V to paste, also onto another floor'], ['⌘ D', 'Duplicate'], ['⌫', 'Delete'], ['← →', 'Nudge what’s selected, further with Shift'], ['Esc', 'Stop, or go back']),
+    keys(['V', 'Select'], ['R', 'Rectangular room'], ['D', 'Room, corner by corner'], ['M', 'Measure'], ['N', 'Note'], ['⌘ Z', 'Undo'], ['⌘ C', `Copy, and ${keyName('⌘V')} to paste, also onto another floor`], ['⌘ D', 'Duplicate'], ['⌫', 'Delete'], ['← →', 'Nudge what’s selected, further with Shift'], ['Esc', 'Stop, or go back']),
     h('p', { class: 'note' }, 'All sizes are in centimetres.'),
   ];
 

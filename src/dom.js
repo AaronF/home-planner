@@ -37,6 +37,10 @@ export const dots = () => {
   return t.content.firstChild;
 };
 
+// Keyboard shortcuts are written the Mac way (⇧⌘Z); elsewhere they read Ctrl+Shift+Z.
+export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+export const keyName = s => (isMac ? s : s.replace('⇧⌘', 'Ctrl+Shift+').replaceAll('⌘', 'Ctrl+').replace('Ctrl+ ', 'Ctrl ').replace('⌫', 'Delete'));
+
 export const field = (label, ...kids) => h('div', { class: 'field' }, h('label', {}, label), h('div', { class: 'row' }, ...kids));
 
 // A few choices side by side: options [[value, label]]

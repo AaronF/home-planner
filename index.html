@@ -4,6 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home Planner</title>
+  <meta name="description" content="Plan and decorate your home in 2D and 3D, free in your browser. Draw rooms or trace a floor plan, try colours and furniture, then walk round it.">
+  <link rel="canonical" href="https://homeplanner.aaronfisher.net/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://homeplanner.aaronfisher.net/">
+  <meta property="og:title" content="Home Planner">
+  <meta property="og:description" content="Plan and decorate your home in 2D and 3D. Draw rooms or trace a floor plan, try colours and furniture, then walk round it.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/AaronF/home-planner/main/docs/app.jpg">
+  <meta property="og:image:alt" content="A furnished flat shown as a floor plan and in 3D">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="/build/icon-small.svg">
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -22,6 +32,10 @@
           <button id="open">Open a saved file…</button>
           <button id="openfolder" title="A synced copy or a backup of one: the folder with plan.json, versions.json and models in it">Open a plans folder…</button>
           <button id="save" title="A file with this plan, its saved versions and 3D models: to back up, share, or open on another computer">Save a copy…</button>
+          <div id="getapp" hidden>
+            <hr>
+            <a href="https://github.com/AaronF/home-planner/releases/latest" target="_blank" rel="noopener" title="Plans in the app are separate from the ones in this browser. Save a copy… here, then open it there.">Get the Mac app</a>
+          </div>
         </div>
       </details>
       <details id="savestatus" class="menu">
@@ -132,6 +146,7 @@
   <dialog id="elev"></dialog>
   <dialog id="projects-dlg"></dialog>
   <div id="toasts"></div>
+  <noscript>Home Planner needs JavaScript to run. Turn it on in your browser’s settings, then reload the page.</noscript>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

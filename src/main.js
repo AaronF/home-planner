@@ -4,7 +4,8 @@ import { RUG_COLOUR2, RUG_PATTERNS } from './textures.js';
 import { copyModelToFolder, fromDataUrl, getModel, loadModel, modelIds, modelSize, putModel, toDataUrl } from './models.js';
 import * as folder from './folder.js';
 import * as projects from './projects.js';
-import { h, field, icon, choice, backTo } from './dom.js';
+import { claimTab, stopped } from './one-tab.js';
+import { h, field, icon, choice, backTo, isMac, keyName } from './dom.js';
 import { exampleHome } from './example.js';
 import { createViewPanel } from './view-panel.js';
 import { createProjectTab } from './project-tab.js';
@@ -32,6 +33,7 @@ const FABRICS = [
   ['Navy', '#283a52'], ['Bottle Green', '#2f4f3e'], ['Mustard', '#d4a937'], ['Rust', '#a4532f'], ['Blush', '#e1bfb2'],
   ['White', '#f2f0eb'], ['Black', '#1c1c1e'], ['Light Oak', '#cfae84'], ['Oak', '#b48a5f'], ['Walnut', '#6b4a33'],
 ];
+claimTab(showStopped);
 const { STORE, VERSIONS } = projects; // where the open project's plan and saved versions are kept
 const projectNote = projects.setup(), project = projects.open();
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -77,6 +79,7 @@ function load() {
 // This computer's storage always gets a copy (it's what the app falls back to); the folder too, if
 // one's chosen. False if either couldn't be written.
 function save(json) {
+  if (stopped()) return true; // (showStopped is over the page)
   let ok = true;
   try { localStorage.setItem(STORE, json); } catch { ok = false; }
   if (folder.inFolder() && !folder.writePlan(json)) ok = false;
@@ -91,6 +94,7 @@ const COLOURS = 'home-planner-colours';
 let myColours = [];
 try { myColours = JSON.parse(localStorage.getItem(COLOURS)) || []; } catch {}
 function storeColours() {
+  if (stopped()) return;
   try {
     localStorage.setItem(COLOURS, JSON.stringify(myColours));
     if (folder.inFolder() && !folder.writeJSON('colours.json', myColours)) throw new Error();
@@ -103,6 +107,7 @@ const myColourPairs = () => myColours.map(c => [c.name, c.hex]);
 let versions = [];
 try { versions = (projects.cacheIsMine() && JSON.parse(localStorage.getItem(VERSIONS))) || []; } catch {}
 function storeVersions() {
+  if (stopped()) return;
   try {
     localStorage.setItem(VERSIONS, JSON.stringify(versions));
     if (folder.inFolder() && !folder.writeJSON('versions.json', versions)) throw new Error();
@@ -122,10 +127,12 @@ if (folder.inFolder()) {
 
 // ---- telling people their work is saved (it saves on every change) ----
 const toasts = document.getElementById('toasts');
-function notify(text, warn) {
-  const t = h('div', { class: 'toast' + (warn ? ' warn' : '') }, h('span', {}, text), h('button', { onclick: () => t.remove(), title: 'Dismiss' }, '×'));
+function notify(text, warn, action) { // action: [what its button says, what it does]
+  const t = h('div', { class: 'toast' + (warn ? ' warn' : '') }, h('span', {}, text),
+    action && h('button', { class: 'act', onclick: () => { t.remove(); action[1](); } }, action[0]),
+    h('button', { onclick: () => t.remove(), title: 'Dismiss' }, '×'));
   toasts.append(t);
-  if (!warn) setTimeout(() => t.remove(), 6000); // warnings stay until dismissed
+  if (!warn && !action) setTimeout(() => t.remove(), 6000); // warnings and questions stay until dismissed
 }
 let saveFailed = false;
 function showSaved(ok) {
@@ -140,6 +147,36 @@ function showSaved(ok) {
     ? 'Your latest changes couldn’t be saved to the plans folder (is the drive or sync app still there?). Use Save a copy… to keep them.'
     : 'Your latest changes couldn’t be saved: storage is full. Use Save a copy… now to keep your plan, then delete some old saved versions to make room.', true);
   saveFailed = !ok;
+}
+
+// Browsers can throw away what a site has stored (Safari does after a week or so without a visit). Ask
+// this one not to, and every couple of weeks of changes suggest keeping a copy as a file.
+const REMINDED = 'home-planner-reminded', FORTNIGHT = 14 * 24 * 3600e3;
+let askedToKeep = false;
+function lookAfter() {
+  if (folder.canUseFolder || !app.state.rooms.length) return;
+  if (!askedToKeep) navigator.storage?.persist?.().catch(() => {});
+  askedToKeep = true;
+  try {
+    const last = Math.max(new Date(project.copied || 0), new Date(localStorage.getItem(REMINDED) || 0));
+    if (Date.now() - last < FORTNIGHT) return;
+    localStorage.setItem(REMINDED, new Date().toISOString());
+  } catch { return; }
+  notify('Your plan is saved in this browser only, and browsers sometimes clear old data. Save a copy now and then to be safe.', false, ['Save a copy…', () => document.getElementById('save').click()]);
+}
+
+// Another tab has taken over (see one-tab.js). Nothing here can be changed until it's taken back.
+function showStopped() {
+  document.exitPointerLock?.();
+  addEventListener('keydown', e => { e.stopImmediatePropagation(); if (e.key === 'Escape') e.preventDefault(); }, true);
+  const dlg = h('dialog', { class: 'stopped', onclose: () => dlg.showModal() },
+    h('h2', {}, 'Home Planner is open in another tab'),
+    h('p', {}, 'Only one tab can be used at a time, so they don’t save over each other. ', saveFailed ? h('b', {}, 'The latest changes in this tab couldn’t be saved, so save a copy before you carry on.') : 'Everything you did here is saved.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', onclick: () => location.reload() }, 'Use this tab instead'),
+      saveFailed && h('button', { onclick: () => document.getElementById('save').click() }, 'Save a copy…')));
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 const app = {
@@ -179,6 +216,7 @@ app.commit = ({ panel = true } = {}) => {
     future = [];
     last = now;
     showSaved(save(now));
+    lookAfter();
   }
   app.refresh();
   if (panel) renderPanel();
@@ -687,7 +725,7 @@ function multiPanel() {
     list.length > 2 && fold('Space out evenly'),
     list.length > 2 && h('div', { class: 'row' }, btn('Across', { axis: 0, distribute: true }), btn('Down', { axis: 1, distribute: true })),
     h('h3', {}, ''), // end of the sections: the rest always shows
-    h('p', { class: 'note' }, 'Drag any of them to move them all. Arrow keys nudge. ', h('kbd', {}, '⌘C'), ' / ', h('kbd', {}, '⌘V'), ' copy and paste (also onto another floor), ', h('kbd', {}, '⌘D'), ' duplicates, ', h('kbd', {}, '⌫'), ' deletes.'),
+    h('p', { class: 'note' }, 'Drag any of them to move them all. Arrow keys nudge. ', h('kbd', {}, keyName('⌘C')), ' / ', h('kbd', {}, keyName('⌘V')), ' copy and paste (also onto another floor), ', h('kbd', {}, keyName('⌘D')), ' duplicates, ', h('kbd', {}, keyName('⌫')), ' deletes.'),
     h('div', { class: 'row' },
       h('button', { onclick: () => { copyItems(); pasteItems(); } }, 'Duplicate'),
       h('button', { class: 'danger', onclick: deleteSelection }, 'Delete')),
@@ -711,7 +749,7 @@ function copyLook(room, from) {
   const look = { paint: from.paint, finish: from.finish, dado: from.dado, skirting: from.skirting };
   for (const w of room.walls) if (w !== from) Object.assign(w, structuredClone(look));
   app.commit();
-  notify(`Every wall in ${room.name} now looks like wall ${room.walls.indexOf(from) + 1}. Undo (⌘Z) puts them back.`);
+  notify(`Every wall in ${room.name} now looks like wall ${room.walls.indexOf(from) + 1}. Undo (${keyName('⌘Z')}) puts them back.`);
 }
 function copyLookRow(room) {
   const pick = h('select', {}, room.walls.map((w, k) => h('option', { value: k }, `Wall ${k + 1}`)));
@@ -1195,14 +1233,15 @@ function itemPanel(room, it) {
     checkField('Bought', !!it.got, v => (it.got = v || undefined)),
     h('h3', {}, ''), // end of the sections: the rest always shows
     h('div', { class: 'row even' },
-      h('button', { onclick: () => duplicateItem(room, it), title: '⌘D' }, 'Duplicate'),
-      h('button', { class: 'danger', onclick: deleteSelection, title: '⌫' }, 'Delete')),
+      h('button', { onclick: () => duplicateItem(room, it), title: keyName('⌘D') }, 'Duplicate'),
+      h('button', { class: 'danger', onclick: deleteSelection, title: keyName('⌫') }, 'Delete')),
   ];
 }
 
 // ---- projects: a house each, switched between here ----
 const projectsDlg = document.getElementById('projects-dlg');
-const whereKept = p => (p.folder ? `In ${p.folder.replace(/^\/Users\/[^/]+/, '~')}` : 'On this Mac');
+const capital = s => s[0].toUpperCase() + s.slice(1);
+const whereKept = p => (p.folder ? `In ${p.folder.replace(/^\/Users\/[^/]+/, '~')}` : capital(folder.HERE));
 function showTitle() {
   document.title = `${project.name} · Home Planner`;
   document.getElementById('project-name').textContent = project.name;
@@ -1222,7 +1261,7 @@ function showProjects(opts = {}) {
     return el;
   };
   async function remove(p) {
-    if (!p.folder && !confirm(`Delete “${p.name}” from this Mac? Its plan and saved versions go too, and this can’t be undone.`)) return;
+    if (!p.folder && !confirm(`Delete “${p.name}”? Its plan and saved versions go too, and this can’t be undone.`)) return;
     await projects.remove(p);
     showTitle();
     render();
@@ -1270,7 +1309,7 @@ function showProjects(opts = {}) {
           h('div', { class: 'note' }, whereKept(p), p === project ? ', open now' : p.opened ? `, last opened ${new Date(p.opened).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}` : '')),
         p === project ? h('span') : h('div', { class: 'row' },
           h('button', { onclick: () => openProject(p) }, 'Open'),
-          h('button', { class: 'plain danger', onclick: () => remove(p), title: p.folder ? 'Take it off this list; its folder is left as it is' : 'Delete it from this Mac' }, p.folder ? 'Remove' : 'Delete'))))),
+          h('button', { class: 'plain danger', onclick: () => remove(p), title: p.folder ? 'Take it off this list; its folder is left as it is' : 'Delete its plan and saved versions' }, p.folder ? 'Remove' : 'Delete'))))),
       h('div', { class: 'new-project' },
         h('h3', {}, opts.start ? `Open “${opts.name}”` : 'New project'),
         opts.start && field('Open it', choose(into, [['new', 'As a new project'], ['replace', `In “${project.name}”, replacing its plan (kept in Saved versions)`]], v => { into = v; render(); })),
@@ -1280,7 +1319,7 @@ function showProjects(opts = {}) {
           field('Keep it', choose(where, [
             beside && ['beside', 'In a new folder beside this project’s (it can sync like this one)'],
             folder.canUseFolder && ['choose', 'In a folder I choose…'],
-            ['mac', 'On this Mac'],
+            ['mac', capital(folder.HERE)],
           ], v => (where = v))),
         ],
         h('div', { class: 'row' },
@@ -1523,6 +1562,13 @@ function closeView(quiet) {
 // ---- wiring ----
 const main = document.querySelector('main');
 const plan = createPlan(document.getElementById('plan'), app);
+if (!document.createElement('canvas').getContext('webgl2')) { // everything after this needs it
+  document.getElementById('work').replaceChildren(h('div', { class: 'no3d' },
+    h('h1', {}, 'Home Planner can’t draw in 3D here'),
+    h('p', {}, 'It needs WebGL 2, which this browser doesn’t have or has turned off. Try an up-to-date Chrome, Edge, Firefox or Safari, and check that hardware acceleration is on in its settings.'),
+    h('p', {}, 'Any plans you’ve already made are still saved.')));
+  throw new Error('No WebGL 2');
+}
 const view = createView3d(document.getElementById('view-pane'), app);
 const viewPanel = createViewPanel(app, view, { renderPanel, close: () => closeView(), addRoof: () => goFurnish('Roof') });
 const compare = createCompare(app, view, {
@@ -1685,7 +1731,14 @@ document.getElementById('save').onclick = async () => {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify({ ...app.state, versions, models, colours: myColours }, null, 1)], { type: 'application/json' })), download: 'home-plan.json' });
   a.click();
   URL.revokeObjectURL(a.href);
+  projects.update(project, { copied: new Date().toISOString() });
 };
+// a mention of the Mac app, to people in a browser on a Mac
+document.getElementById('getapp').hidden = folder.canUseFolder || !isMac;
+for (const [id, keys] of [['undo', '⌘Z'], ['redo', '⇧⌘Z']]) {
+  const b = document.getElementById(id);
+  b.title = b.title.replace(keys, keyName(keys));
+}
 // Open… into the open project, replacing its plan (which is kept in Saved versions).
 const replacePlan = s => {
   keepCurrent('opening a file');

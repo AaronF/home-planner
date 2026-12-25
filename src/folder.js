@@ -5,6 +5,7 @@
 const api = window.homePlannerApp; // only in the Mac app
 
 export const canUseFolder = !!api;
+export const HERE = api ? 'on this Mac' : 'in this browser'; // where plans are when they're not in a folder
 export const folderInfo = () => (api ? api.folderInfo() : { folder: null });
 export const inFolder = () => !!folderInfo().folder;
 export const onFolderChange = fn => api?.onChange(fn);

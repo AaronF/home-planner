@@ -2,7 +2,7 @@
 // from one shared camera, and optionally each at three times of day. This decides what each picture shows
 // and draws the side panel and labels; view3d.js (compare, standIn) draws the pictures.
 import { quantities } from './quantities.js';
-import { segment } from './dom.js';
+import { keyName, segment } from './dom.js';
 
 export const MAX = 4;
 const TIMES = [
@@ -43,7 +43,7 @@ export function createCompare(app, view, ui) {
           room.walls.forEach((w, i) => { if (c.wall === 'all' || i === +c.wall) w.paint = colour; });
           end();
           app.commit();
-          ui.notify(`${room.name} is painted ${ui.colourName(colour)}. Undo (⌘Z) puts it back.`);
+          ui.notify(`${room.name} is painted ${ui.colourName(colour)}. Undo (${keyName('⌘Z')}) puts it back.`);
         },
       }));
     }

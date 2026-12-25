@@ -7,6 +7,7 @@
 // in IndexedDB, which is where it lives while another project is open. Switching points the storage
 // at the other project, puts its plan in the cache and reloads the page.
 import * as folder from './folder.js';
+import { stopped } from './one-tab.js';
 import { copyModelToFolder, getModel, projectStore, putModel } from './models.js';
 
 export const STORE = 'home-planner', VERSIONS = 'home-planner-versions';
@@ -17,7 +18,7 @@ const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catc
 let list = [], current = null;
 export const all = () => list;
 export const open = () => current;
-const store = () => localStorage.setItem(LIST, JSON.stringify(list));
+const store = () => stopped() || localStorage.setItem(LIST, JSON.stringify(list));
 
 // A project's name from its folder: …/House/12 Example Street/Home Planner is "12 Example Street".
 export function nameOf(dir) {
@@ -63,7 +64,7 @@ export function update(p, changes) {
 }
 
 // A project on this Mac: its plan (JSON text) or versions (JSON text) into IndexedDB.
-export const keep = (p, what, json) => projectStore.put(`${p.id}:${what}`, json);
+export const keep = async (p, what, json) => stopped() || projectStore.put(`${p.id}:${what}`, json);
 const kept = async (p, what) => projectStore.get(`${p.id}:${what}`);
 
 // Switch to project p (start: a plan and versions for a new one), then reload. Throws if p can't be
@@ -92,7 +93,7 @@ export async function switchTo(p, start) {
     } else {
       plan = await kept(p, 'plan');
       versions = (await kept(p, 'versions')) || '[]';
-      if (!plan) throw new Error('its plan isn’t on this Mac');
+      if (!plan) throw new Error(`its plan isn’t ${folder.HERE}`);
     }
     localStorage.setItem(STORE, plan);
     localStorage.setItem(VERSIONS, versions);

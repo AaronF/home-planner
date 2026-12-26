@@ -17,6 +17,7 @@ import { isDark, onTheme } from './theme.js';
 import { createSettings, firstView, newPlace } from './settings.js';
 import { createView3d } from './view3d.js';
 import { createCompare } from './compare.js';
+import { countVisit } from './visits.js';
 
 // Approximate on-screen colours; paste a manufacturer's hex into the box for exact ones.
 const PAINTS = [
@@ -1827,6 +1828,7 @@ document.getElementById('save').onclick = async () => {
 };
 // a mention of the Mac app, to people in a browser on a Mac
 document.getElementById('getapp').hidden = folder.canUseFolder || !isMac;
+countVisit();
 for (const [id, keys] of [['undo', '⌘Z'], ['redo', '⇧⌘Z']]) {
   const b = document.getElementById(id);
   b.title = b.title.replace(keys, keyName(keys));

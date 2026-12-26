@@ -3,6 +3,7 @@
 import { h, segment } from './dom.js';
 import { setTheme, theme } from './theme.js';
 import { canUseFolder, chooseFolder, shortPath } from './folder.js';
+import { counted } from './visits.js';
 
 const VIEW = 'home-planner-view';
 const VIEWS = [['plan', 'Plan'], ['split', 'Split'], ['3d', '3D']];
@@ -72,7 +73,8 @@ export function createSettings(kit) {
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: snap.on, onchange: e => { kit.setSnap({ on: e.target.checked }); grid.childNodes.forEach(b => (b.disabled = !e.target.checked)); } }), 'Snap to walls, corners and furniture'),
       grid,
       h('p', { class: 'note' }, 'Also in the Snap menu under the plan.'),
-      ...(canUseFolder ? newProjects().filter(Boolean) : []));
+      ...(canUseFolder ? newProjects().filter(Boolean) : []),
+      ...(counted ? [h('h3', {}, 'Privacy'), h('p', { class: 'note' }, 'Visits to this website are counted anonymously. Your plans are never sent.')] : []));
   }
   return () => {
     if (dlg.open) return;

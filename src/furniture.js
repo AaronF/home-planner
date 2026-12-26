@@ -124,6 +124,11 @@ export const WORKTOPS = {
 export const pictureKey = def => def.type + def.colour + (def.curved ? ' curved' : ''); // pieces with the same key share a picture
 export const BY_TYPE = Object.fromEntries(CATALOGUE.flatMap(([, items]) => items.map(i => [i.type, i])));
 
+// TVs are sold by the diagonal of a 16:9 screen, in inches; the frame round it adds a little (cm).
+const TV_FRAME = [1.4, 2.3], WIDE = Math.hypot(16, 9);
+export const tvDims = inches => [16, 9].map((k, i) => Math.round((inches * 2.54 * k) / WIDE + TV_FRAME[i]));
+export const tvInches = (w, h) => Math.round(Math.hypot(w - TV_FRAME[0], h - TV_FRAME[1]) / 2.54);
+
 // Parts in item-local cm: x across, y up, z front-to-back with the front at +z. solids.js turns them into
 // geometry. c is a fixed colour, or a number that scales the item's own colour (1 = as chosen). screen: the
 // glass of a TV or computer screen. surface and tex: how a part looks if not like the rest of the
@@ -561,7 +566,7 @@ const SHAPES = {
   macstudio: (w, d, h) => [slab(0, 0, w / 2, d / 2, 3.4, 0.6, h, 0.5), slab(0, 0, w * 0.42, d * 0.42, null, 0, 0.7, 0.2, DARK), ...[-0.32, -0.24].map(k => B(k * w - 0.45, k * w + 0.45, h * 0.3, h * 0.3 + 0.3, d / 2 - 0.1, d / 2 + 0.05, DARK)), B(w * 0.12, w * 0.26, h * 0.3, h * 0.3 + 0.25, d / 2 - 0.1, d / 2 + 0.05, DARK)],
   tv(w, d, h, it) { // a slim panel, thicker low down behind; on two feet unless it's up on a wall
     const foot = w * 0.36, parts = [R(0.7, -w / 2, w / 2, 0, h, d / 2 - 2.4, d / 2), R(1.6, -w * 0.32, w * 0.32, h * 0.1, h * 0.6, -d / 2, d / 2 - 2, 0.9), { ...B(-w / 2 + 0.9, w / 2 - 0.9, 1.4, h - 0.9, d / 2, d / 2 + 0.2, '#16171a'), screen: true }];
-    if (it.elev >= 5 && it.elev <= 70) for (const s of [-1, 1]) parts.push({ ...T([0.7, 0.6], [[s * foot, 1, d / 2 - 1.2], [s * (foot + 1), -4.6, 11]], '#2b2b2d'), surface: 'woodwork' }, { ...T([0.7, 0.6], [[s * foot, 1, d / 2 - 1.2], [s * (foot + 1), -4.6, -9]], '#2b2b2d'), surface: 'woodwork' });
+    if (it.feet ?? (it.elev >= 5 && it.elev <= 70)) for (const s of [-1, 1]) parts.push({ ...T([0.7, 0.6], [[s * foot, 1, d / 2 - 1.2], [s * (foot + 1), -4.6, 11]], '#2b2b2d'), surface: 'woodwork' }, { ...T([0.7, 0.6], [[s * foot, 1, d / 2 - 1.2], [s * (foot + 1), -4.6, -9]], '#2b2b2d'), surface: 'woodwork' });
     return parts;
   },
   lamp(w, d, h) { // a fabric shade, open top and bottom: on a slim pole, or a rounded china base if it's a table lamp

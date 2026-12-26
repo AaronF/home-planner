@@ -1,4 +1,5 @@
 import { area, bayOutline, clamp, interiorPoint, dist, inItem, itemAxes, itemCorners, itemExtent, labelSpot, linkWalls, pointInPolygon, resolveOpening, roomOuter, shorten, thicknessAt, wallInfo, wallQuads } from './geom.js';
+import { stand } from './stacking.js';
 import { BY_TYPE, ELECTRICS, bifoldPanels } from './furniture.js';
 import { deep, drawSymbol, paler } from './symbols.js';
 import { RUG_COLOUR2, rugCanvas } from './textures.js';
@@ -301,7 +302,10 @@ export function createPlan(canvas, app) {
         shift = shiftKey;
         reach = 10;
         if (items.length > 1) moveGroup(g, dx, dy);
-        else moveItem(items[0].it, add(g.orig[0], [dx, dy]));
+        else {
+          moveItem(items[0].it, add(g.orig[0], [dx, dy]));
+          stand(items[0].it, app.levelRooms());
+        }
         reach = null;
         app.refresh();
       },
@@ -492,6 +496,7 @@ export function createPlan(canvas, app) {
     const { room } = drag;
     if (drag.kind === 'item') {
       moveItem(drag.it, [p[0] + drag.off[0], p[1] + drag.off[1]]);
+      stand(drag.it, app.levelRooms());
     } else if (drag.kind === 'rotate') {
       const a = deg(Math.atan2(p[1] - drag.it.y, p[0] - drag.it.x)) - 90;
       drag.it.rot = norm360(!snapping() ? Math.round(a) : roundTo(a, 15));

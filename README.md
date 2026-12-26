@@ -52,7 +52,7 @@ npm install
 npm run dev     # in the browser: open the address it prints
 npm run app     # in a Mac app window, with its own separate plans
 npm test        # self-checks
-npm run dist    # build the Mac installers into release/
+npm run dist    # build the Mac installers into release/, and add one to the build number
 ```
 
 It's plain JavaScript with [three.js](https://threejs.org), [Vite](https://vite.dev) and

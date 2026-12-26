@@ -11,7 +11,8 @@ export const inFolder = () => !!folderInfo().folder;
 export const onFolderChange = fn => api?.onChange(fn);
 export const chooseFolder = () => api.choose();
 export const setFolder = dir => api.setFolder(dir);
-export const newFolderBeside = name => api.newFolder(name); // { folder } or { error }
+export const newFolder = (name, parent) => api.newFolder(name, parent); // in parent, or beside the open one; { folder } or { error }
+export const shortPath = dir => dir.replace(/^\/Users\/[^/]+/, '~');
 // Another project's folder, read only (bringing rooms in from it).
 export function readFrom(dir, name) {
   try { return JSON.parse(api.readFrom(dir, name)); } catch { return null; }

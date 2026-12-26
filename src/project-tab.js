@@ -7,7 +7,6 @@ import { BY_TYPE, ELECTRICS } from './furniture.js';
 import { checkLayout } from './checks.js';
 import { quantities } from './quantities.js';
 import { hoursText } from './view-panel.js';
-import { setTheme, theme } from './theme.js';
 
 const TITLES = {
   paint: 'Paint and flooring', shop: 'Shopping list', check: 'Check the layout', trace: 'Trace a floor plan', bring: 'Bring in rooms',
@@ -91,9 +90,6 @@ export function createProjectTab(app, kit) {
         row('colours', 'colours', kit.myColours().length ? many(kit.myColours().length, 'colour') + ' you’ve kept' : 'Keep paint colours by name'),
         kit.canUseFolder && row('where', 'folder', kit.whereKept()),
         row('help', 'help', 'Drawing, dragging and keys')),
-      h('h3', {}, 'Appearance'),
-      segment('Appearance', theme(), [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], setTheme),
-      h('p', { class: 'note' }, `Automatic matches your ${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'device' : 'computer'}. Prints and saved pictures always stay light.`),
     ];
   }
 

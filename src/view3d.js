@@ -783,7 +783,7 @@ export function createView3d(container, app) {
     if (typed === 'hello') { hello = !hello; dirty = true; }
   });
   addEventListener('keyup', e => keys.delete(e.code));
-  walker.addEventListener('unlock', () => setWalk(false));
+  walker.addEventListener('unlock', () => paused || setWalk(false)); // (a photo needs the mouse back, but you're still standing there)
 
   // Put the camera in a room at eye height: through its first door, a step inside and facing into the
   // room; else in the middle.

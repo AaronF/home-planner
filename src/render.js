@@ -180,7 +180,11 @@ export function createPhotoRenderer(view, download) {
   pauseButton.onclick = () => finish && setRunning(!running);
   document.getElementById('photo-close').onclick = close;
   document.getElementById('photo-save').onclick = () => renderer?.domElement.toBlob(b => download('Home Planner render.png', URL.createObjectURL(b)));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && !pane.hidden) close(); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || pane.hidden) return;
+    close();
+    e.stopImmediatePropagation(); // just the photo: not the walk or comparison behind it too
+  });
 
   return { open, close, isOpen: () => !pane.hidden };
 }

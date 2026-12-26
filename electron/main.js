@@ -13,6 +13,7 @@ import { setupFolder } from './folder.js';
 // development runs (npm run app) get their own storage, so they can't touch real plans
 if (!app.isPackaged) app.setPath('userData', app.getPath('userData') + ' (dev)');
 
+const current = `${app.getVersion()} (${pkg.buildNumber})`; // as in About; build/number.js counts the builds
 const repo = pkg.repository.replace(/^github:/, '');
 
 // Tell people when a newer release is out. At launch it stays quiet unless there is one;
@@ -22,13 +23,13 @@ async function checkForUpdates(win, asked) {
   if (latest && isNewer(latest.version, app.getVersion())) {
     const { response } = await dialog.showMessageBox(win, {
       message: `Home Planner ${latest.version} is available`,
-      detail: `You have ${app.getVersion()}. Download the new version, then drag it into Applications to replace this one. Your plans are kept.`,
+      detail: `You have ${current}. Download the new version, then drag it into Applications to replace this one. Your plans are kept.`,
       buttons: ['Download', 'Later'],
     });
     if (response === 0) shell.openExternal(latest.url);
   } else if (asked) {
     await dialog.showMessageBox(win, latest
-      ? { message: 'You’re up to date', detail: `Home Planner ${app.getVersion()} is the latest version.` }
+      ? { message: 'You’re up to date', detail: `You have ${current}, the latest version.` }
       : { message: 'Couldn’t check for updates', detail: 'You might be offline, or the releases page isn’t public.' });
   }
 }
@@ -59,6 +60,8 @@ app.whenReady().then(() => {
 
   const menu = Menu.getApplicationMenu();
   menu.items[0].submenu.insert(1, new MenuItem({ label: 'Check for Updates…', click: () => checkForUpdates(win, true) }));
+  menu.items[0].submenu.insert(2, new MenuItem({ type: 'separator' }));
+  menu.items[0].submenu.insert(3, new MenuItem({ label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => win.webContents.send('settings') }));
   Menu.setApplicationMenu(menu);
   if (app.isPackaged) checkForUpdates(win, false);
 });

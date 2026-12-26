@@ -93,6 +93,7 @@ a:hover { color: var(--accent-hover); }
 .seg button { flex: 1; min-height: 34px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; white-space: nowrap; }
 .seg button:hover { background: color-mix(in srgb, var(--seg-on) 50%, transparent); }
 .seg button[aria-pressed=true] { background: var(--seg-on); }
+.seg.tight button { min-width: 0; padding: 0; }
 
 /* ---- top bar ---- */
 header { flex: none; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; border-bottom: 1px solid var(--line); }
@@ -362,7 +363,7 @@ details.colour-field > .inside { padding: 4px 12px 14px; }
 /* ---- dialogs ---- */
 dialog { width: min(720px, 94vw); max-height: 88vh; overflow-y: auto; padding: 22px 26px; border: 0; border-radius: 14px; background: var(--raised); color: var(--text); box-shadow: 0 24px 70px #1d202359; }
 dialog::backdrop { background: #1d202380; }
-dialog.stopped { width: min(480px, 94vw); }
+dialog.stopped, #settings-dlg { width: min(480px, 94vw); }
 .no3d { max-width: 520px; margin: 12vh auto; padding: 0 24px; }
 dialog#elev { width: min(1150px, 94vw); }
 dialog h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
@@ -372,6 +373,7 @@ dialog h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
 .project img, .project .nothumb { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; background: var(--scene); }
 .project input { width: 100%; border-color: transparent; background: none; padding-left: 0; font-weight: 600; }
 .project input:hover, .project input:focus { border-color: var(--input); background: var(--raised); padding-left: 8px; }
+.problem { color: var(--danger); overflow-wrap: anywhere; }
 .new-project .field input[type=text], .new-project select { width: min(100%, 420px); }
 
 .scale-ask { margin: 16px 0; }
@@ -442,7 +444,7 @@ dialog h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
 }
 @media (max-width: 600px) {
   [data-view=split] { display: none; }
-  #savestatus:not(.failed) { display: none; }
+  #savestatus:not(.failed), #settings { display: none; } /* (Settings is in the project's menu too) */
   #coords { display: none; }
   #touchbar:not([hidden]) ~ .float { display: none; } /* (they share the bottom of the plan) */
   #walk-hint { top: 64px; }

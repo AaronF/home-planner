@@ -1,7 +1,8 @@
 {
   "name": "home-planner",
   "productName": "Home Planner",
-  "version": "1.7.3",
+  "version": "1.7.4",
+  "buildNumber": 104,
   "description": "Plan and decorate rooms in 2D and 3D",
   "homepage": "https://github.com/AaronF/home-planner#readme",
   "bugs": "https://github.com/AaronF/home-planner/issues",
@@ -18,7 +19,7 @@
     "build": "vite build --base ./",
     "test": "node test.js",
     "app": "npm run build && electron .",
-    "dist": "npm run build && electron-builder --mac --arm64 --x64"
+    "dist": "node build/number.js && npm run build && electron-builder --mac --arm64 --x64"
   },
   "dependencies": {
     "three": "^0.186.1",
@@ -32,6 +33,7 @@
   },
   "build": {
     "appId": "app.homeplanner",
+    "buildVersion": "104",
     "files": [
       "dist/**",
       "electron/**"

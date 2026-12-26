@@ -1,5 +1,5 @@
 import { WALL_T, area, interiorPoint, itemCorners, linkWalls, pointInPolygon, roomOuter, wallInfo } from './geom.js';
-import { BY_TYPE, CATALOGUE, TILTS, WORKTOPS, pictureKey, tiltDims } from './furniture.js';
+import { BY_TYPE, CATALOGUE, TILTS, WORKTOPS, pictureKey, tiltDims, tvDims, tvInches } from './furniture.js';
 import { RUG_COLOUR2, RUG_PATTERNS } from './textures.js';
 import { copyModelToFolder, fromDataUrl, getModel, loadModel, modelIds, modelSize, putModel, toDataUrl } from './models.js';
 import * as folder from './folder.js';
@@ -12,7 +12,9 @@ import { createProjectTab } from './project-tab.js';
 import { createPhotoRenderer, exportGlb } from './render.js';
 import { createPlan } from './plan.js';
 import { elevationImage } from './elevation.js';
+import { stand } from './stacking.js';
 import { isDark, onTheme } from './theme.js';
+import { createSettings, firstView, newPlace } from './settings.js';
 import { createView3d } from './view3d.js';
 import { createCompare } from './compare.js';
 
@@ -425,7 +427,7 @@ async function moveToThisMac() {
 }
 
 function storageSection() {
-  const dir = folder.folderInfo().folder, short = dir?.replace(/^\/Users\/[^/]+/, '~');
+  const dir = folder.folderInfo().folder, short = dir && folder.shortPath(dir);
   return [
     h('p', { class: 'storage-where' }, dir ? ['In ', h('b', { title: dir }, short)] : 'On this Mac'),
     h('div', { class: 'row' },
@@ -594,6 +596,7 @@ app.addItem = (room, def, at) => {
   }
   if (!def.roof && !at) [it.x, it.y] = plan.settle(it); // don't start out through a wall
   room.items.push(it);
+  stand(it, app.levelRooms());
   if (app.tool === 'place') app.setTool('select');
   app.picked = null;
   app.sel = { roomId: room.id, itemId: it.id };
@@ -1225,13 +1228,28 @@ function ownThings() {
   ];
 }
 
+const TV_SIZES = [32, 43, 50, 55, 65, 75, 85];
 function itemPanel(room, it) {
+  // a TV's size in inches, kept in step with its width and height, and its name if that's still "TV (55")"
+  const tv = it.type === 'tv', inches = () => tvInches(it.w, it.h), show = (el, v) => el.querySelector('input').value = v;
+  const resized = from => {
+    if (!tv) return;
+    if (/^TV \(\d+"\)$/.test(it.name)) title.value = it.name = `TV (${inches()}")`;
+    if (from === 'inches') { show(wide, it.w); show(tall, it.h); } else show(screen, inches());
+    sizes.childNodes.forEach((b, i) => b.setAttribute('aria-pressed', String(TV_SIZES[i] === inches())));
+  };
+  const setInches = v => { [it.w, it.h] = tvDims(v); resized('inches'); };
+  const title = h('input', { type: 'text', class: 'title-input', value: it.name, 'aria-label': 'Name', title: 'Rename', oninput: e => { it.name = e.target.value; app.refresh(); }, onchange: () => app.commit() });
+  const wide = numField('Width', it.w, v => { it.w = v; resized(); }, { min: 1, max: 2000 }), tall = numField('Height', it.h, v => { it.h = v; resized(); }, { min: 1, max: 600 });
+  const screen = tv && numField('Screen size', inches(), setInches, { min: 10, max: 150, unit: 'inches' });
+  const sizes = tv && h('div', { class: 'seg tight', role: 'group', 'aria-label': 'Common screen sizes in inches' }, TV_SIZES.map(v => h('button', { 'aria-pressed': String(v === inches()), onclick: () => { setInches(v); show(screen, v); app.commit({ panel: false }); } }, `${v}"`)));
   const turn = k => { it.rot = (((it.rot + k) % 360) + 360) % 360; app.commit(); }, def = BY_TYPE[it.type];
   return [
     backTo(room.name, () => app.select({ roomId: room.id })),
     def && Object.assign(pictureOf(pictured(it)), { className: 'item-picture' }),
-    h('input', { type: 'text', class: 'title-input', value: it.name, 'aria-label': 'Name', title: 'Rename', oninput: e => { it.name = e.target.value; app.refresh(); }, onchange: () => app.commit() }),
+    title,
     it.group && h('p', { class: 'note' }, 'Part of a group. ', h('a', { href: '#', onclick: e => { e.preventDefault(); app.selectGroup(it.group); } }, 'Select the whole group'), '.'),
+    screen, sizes,
     it.type === 'model'
       ? h('button', { style: 'margin-top:8px', onclick: () => { [it.w, it.d, it.h] = tiltDims(it.tilt, it.native); app.commit(); } }, 'Back to the model’s own size')
       : def?.shape !== 'worktop' && colourField(def?.rug ? 'Background' : 'Colour', it.colour, c => (it.colour = c), FABRICS),
@@ -1246,10 +1264,10 @@ function itemPanel(room, it) {
     it.type === 'model' && checkField('Flip (mirror left to right)', !!it.flip, v => (it.flip = v || undefined)),
     fold('Size and place'),
     h('div', { class: 'grid3' },
-      numField('Width', it.w, v => (it.w = v), { min: 1, max: 2000 }),
+      wide,
       numField('Depth', it.d, v => (it.d = v), { min: 1, max: 2000 }),
-      numField('Height', it.h, v => (it.h = v), { min: 1, max: 600 })),
-    numField('Height off floor', it.elev || 0, v => (it.elev = v), { min: 0, max: 600 }),
+      tall),
+    numField('Height off floor', it.elev || 0, v => { it.elev = v; delete it.ownElev; delete it.feet; }, { min: 0, max: 600 }),
     h('div', { class: 'row', style: 'align-items:flex-end' },
       numField('Turned', it.rot, v => (it.rot = v % 360), { min: 0, max: 359, unit: '°' }),
       h('div', { class: 'row', style: 'margin-bottom:10px' }, h('button', { onclick: () => turn(-90), title: 'Turn 90° anticlockwise' }, '⟲ 90°'), h('button', { onclick: () => turn(90), title: 'Turn 90° clockwise' }, '⟳ 90°'))),
@@ -1270,7 +1288,7 @@ function itemPanel(room, it) {
 // ---- projects: a house each, switched between here ----
 const projectsDlg = document.getElementById('projects-dlg');
 const capital = s => s[0].toUpperCase() + s.slice(1);
-const whereKept = p => (p.folder ? `In ${p.folder.replace(/^\/Users\/[^/]+/, '~')}` : capital(folder.HERE));
+const whereKept = p => (p.folder ? `In ${folder.shortPath(p.folder)}` : capital(folder.HERE));
 function showTitle() {
   document.title = `${project.name} · Home Planner`;
   document.getElementById('project-name').textContent = project.name;
@@ -1283,12 +1301,15 @@ const openProject = p => projects.switchTo(p).catch(e => notify(`Couldn’t open
 function showProjects(opts = {}) {
   projects.update(project, { thumb: view.thumbnail() || project.thumb });
   const beside = !!project.folder && folder.inFolder(); // new folders go next to this one
-  let name = opts.name || '', startWith = opts.start ? 'given' : 'empty', where = beside ? 'beside' : 'mac', into = 'new';
+  const place = folder.canUseFolder ? newPlace() : null, parent = place !== 'mac' && place; // as chosen in Settings
+  let name = opts.name || '', startWith = opts.start ? 'given' : 'empty', where = parent ? 'parent' : beside && !place ? 'beside' : 'mac', into = 'new';
   const choose = (value, options, set) => {
     const el = h('select', { onchange: () => set(el.value) }, options.filter(Boolean).map(([v, t]) => h('option', { value: v }, t)));
     el.value = value;
     return el;
   };
+  let problem = null; // said in the window, as messages elsewhere would be behind it
+  const fail = text => { problem = text; render(); };
   async function remove(p) {
     if (!p.folder && !confirm(`Delete “${p.name}”? Its plan and saved versions go too, and this can’t be undone.`)) return;
     await projects.remove(p);
@@ -1302,25 +1323,25 @@ function showProjects(opts = {}) {
     const start = startWith === 'given' ? { plan: { ...opts.start, versions: undefined }, versions: opts.start.versions || [] }
       : startWith === 'copy' ? { plan: app.state, versions } : { plan: upgrade({ version: 1, rooms: [] }), versions: [] };
     let dir = null;
-    if (where === 'beside') {
-      const r = await folder.newFolderBeside(n);
-      if (r.error) return notify(`Couldn’t make a folder for “${n}”: ${r.error}.`, true);
+    if (where === 'beside' || where === 'parent') {
+      const r = await folder.newFolder(n, where === 'parent' ? parent : null);
+      if (r.error) return fail(`Couldn’t make a folder for “${n}”: ${r.error}.`);
       dir = r.folder;
     } else if (where === 'choose') {
       const pick = await folder.chooseFolder();
       if (!pick) return;
-      if (pick.hasPlan) return notify('That folder already has a plan in it. To open it as a project, use “Add a project folder…”.', true);
+      if (pick.hasPlan) return fail('That folder already has a plan in it. To open it as a project, use “Add a project folder…”.');
       dir = pick.folder;
     }
-    await projects.create(n, dir, start).catch(e => notify(`Couldn’t start “${n}”: ${e.message}.`, true));
+    await projects.create(n, dir, start).catch(e => fail(`Couldn’t start “${n}”: ${e.message}.`));
   }
   async function addFolder() {
     const pick = await folder.chooseFolder();
     if (!pick) return;
-    if (!pick.hasPlan) return notify('There’s no plan in that folder. Choose the folder with plan.json in it.', true);
+    if (!pick.hasPlan) return fail('There’s no plan in that folder. Choose the folder with plan.json in it.');
     const known = projects.all().find(p => p.folder === pick.folder);
-    if (known) return known === project ? notify('That’s the project you have open.') : openProject(known);
-    await projects.create(projects.nameOf(pick.folder), pick.folder).catch(e => notify(`Couldn’t open that folder: ${e.message}.`, true));
+    if (known) return known === project ? fail('That’s the project you have open.') : openProject(known);
+    await projects.create(projects.nameOf(pick.folder), pick.folder).catch(e => fail(`Couldn’t open that folder: ${e.message}.`));
   }
   function render() {
     projectsDlg.replaceChildren(
@@ -1346,11 +1367,13 @@ function showProjects(opts = {}) {
           field('Name', h('input', { type: 'text', value: name, placeholder: 'e.g. Cottage', oninput: e => (name = e.target.value), onkeydown: e => { if (e.key === 'Enter') create(); } })),
           !opts.start && field('Start with', choose(startWith, [['empty', 'An empty plan'], ['copy', `A copy of “${project.name}”, with its saved versions`]], v => (startWith = v))),
           field('Keep it', choose(where, [
+            parent && ['parent', `In a new folder in ${folder.shortPath(parent)}`],
             beside && ['beside', 'In a new folder beside this project’s (it can sync like this one)'],
             folder.canUseFolder && ['choose', 'In a folder I choose…'],
             ['mac', capital(folder.HERE)],
           ], v => (where = v))),
         ],
+        problem && h('p', { class: 'problem', role: 'alert' }, problem),
         h('div', { class: 'row' },
           h('button', { class: 'primary', onclick: create }, into === 'replace' ? 'Open' : 'Create and open'),
           folder.canUseFolder && !opts.start && h('button', { onclick: addFolder, title: 'A project folder made on another Mac, or one you’ve copied: the folder with plan.json in it' }, 'Add a project folder…'))),
@@ -1661,6 +1684,8 @@ const snapOn = document.getElementById('snapon'), lockWalls = document.getElemen
 try {
   app.snapOn = localStorage.getItem('home-planner-snap') !== 'off';
   app.wallsLocked = localStorage.getItem('home-planner-lock') === 'on';
+  const grid = +localStorage.getItem('home-planner-grid');
+  if ([1, 5, 10, 25].includes(grid)) app.snap = grid;
 } catch { app.snapOn = true; }
 const showSnap = () => {
   snapOn.checked = app.snapOn;
@@ -1668,18 +1693,31 @@ const showSnap = () => {
   document.getElementById('snaplabel').textContent = `Snap: ${app.snapOn ? `${app.snap} cm` : 'off'}${app.wallsLocked ? ', walls locked' : ''}`;
   document.querySelectorAll('[data-snap]').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.snap === app.snap)); b.disabled = !app.snapOn; });
 };
-snapOn.onchange = () => {
-  app.snapOn = snapOn.checked;
-  try { localStorage.setItem('home-planner-snap', app.snapOn ? 'on' : 'off'); } catch {}
+function setSnap({ on = app.snapOn, size = app.snap }) {
+  app.snapOn = on;
+  app.snap = size;
+  try {
+    localStorage.setItem('home-planner-snap', on ? 'on' : 'off');
+    localStorage.setItem('home-planner-grid', size);
+  } catch {}
   showSnap();
-};
+}
+snapOn.onchange = () => setSnap({ on: snapOn.checked });
 lockWalls.onchange = () => {
   app.wallsLocked = lockWalls.checked;
   try { localStorage.setItem('home-planner-lock', app.wallsLocked ? 'on' : 'off'); } catch {}
   showSnap();
 };
-document.querySelectorAll('[data-snap]').forEach(b => (b.onclick = () => { app.snap = +b.dataset.snap; showSnap(); }));
+document.querySelectorAll('[data-snap]').forEach(b => (b.onclick = () => setSnap({ size: +b.dataset.snap })));
 showSnap();
+
+const showSettings = createSettings({ narrow: () => small.matches, snap: () => ({ on: app.snapOn, size: app.snap }), setSnap });
+const openSettings = () => {
+  if (app.walking) view.walk(false); // (it has the mouse)
+  showSettings();
+};
+document.getElementById('settings').onclick = document.getElementById('settings-item').onclick = openSettings;
+window.homePlannerApp?.onSettings?.(openSettings); // Settings… in the Mac app's menu
 
 // ---- the starting screen: for a home with nothing in it yet ----
 const START = [
@@ -1813,14 +1851,15 @@ document.getElementById('openfolder').onclick = () => pickFolder(opened);
 
 addEventListener('keydown', e => {
   if (app.walking) { // the 3D view has the keys; Esc stops
+    if (photo.isOpen()) return; // except while there's a photo in front of it
     if (e.key === 'Escape') view.walk(false);
-    if (e.code === 'KeyR') { // render from where they're standing (the photo copies the view first)
+    if (e.code === 'KeyR') { // render from where they're standing, and carry on from there afterwards
       photo.open();
       document.exitPointerLock();
     }
     return e.preventDefault();
   }
-  if (e.target.closest?.('input, select, textarea')) return;
+  if (e.target.closest?.('input, select, textarea') || document.querySelector('dialog[open]')) return;
   const k = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && k === 'z') {
     e.preventDefault();
@@ -1845,7 +1884,7 @@ addEventListener('keydown', e => {
       it.x += nudge[0] * app.snap * (e.shiftKey ? 10 : 1);
       it.y += nudge[1] * app.snap * (e.shiftKey ? 10 : 1);
     }
-    return app.commit({ panel: false });
+    return app.commit({ panel: items.length === 1 && stand(items[0].it, app.levelRooms()) }); // (the panel shows its height)
   }
   if (k === 'v') app.setTool('select');
   else if (k === 'd') app.setTool('draw');
@@ -1869,7 +1908,7 @@ if (projectNote) notify(projectNote, true);
 { const other = folder.folderInfo().other;
   if (other) notify(`These plans look like they're also open on ${other}. Edit on one Mac at a time so changes don't clash.`, true); }
 
-setView(small.matches ? 'plan' : 'split');
+setView(firstView(small.matches));
 small.onchange = () => { if (small.matches && main.className === 'split') setView('plan'); }; // (there's no room for both)
 showSheet(app.state.rooms.length > 0);
 app.setTool('select');

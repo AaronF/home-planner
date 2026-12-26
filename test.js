@@ -3,9 +3,10 @@ import { quantities, tins } from './src/quantities.js';
 import { checkLayout } from './src/checks.js';
 import { electricChecks, wetAreas, zoneAt } from './src/electrics.js';
 import { isNewer } from './electron/updates.js';
-import { BY_TYPE, TILTS, parts, tiltDims } from './src/furniture.js';
+import { BY_TYPE, TILTS, parts, tiltDims, tvDims, tvInches } from './src/furniture.js';
 import { solid } from './src/solids.js';
 import { area, wallInfo, outerPoints, wallCells, railSegments, centroid, pointInPolygon, itemCorners, inItem, itemExtent, linkWalls, interiorPoint, bayOutline, sunPosition, sunTimes, thicknessAt, wallQuads, solarTime, labelSpot, dist, shorten } from './src/geom.js';
+import { stand } from './src/stacking.js';
 import { painted, columns } from './src/compare.js';
 import { exampleHome } from './src/example.js';
 
@@ -220,6 +221,38 @@ for (const def of Object.values(BY_TYPE)) for (const k of [0.7, 1, 1.7]) {
   }
   const over = [hi[0] - it.w / 2, -lo[0] - it.w / 2, hi[2] - it.d / 2, -lo[2] - it.d / 2, hi[1] - it.h, -lo[1]].map(v => Math.round(v * 10) / 10);
   if (def.shape !== 'tv' && Math.max(...over.slice(0, 4), over[5]) > 5.1) assert.fail(`${def.type} ×${k} sticks out: ${over}`);
+}
+
+// TVs by the inch: the one in the catalogue is a 55", a 65" is about 145 × 83 cm, and every size reads back as itself
+assert.deepEqual(tvDims(55), [BY_TYPE.tv.w, BY_TYPE.tv.h]);
+assert.deepEqual(tvDims(65), [145, 83]);
+for (let n = 10; n <= 150; n++) assert.equal(tvInches(...tvDims(n)), n);
+
+// dragged over other furniture, a piece stands on it, and comes back down when it's dragged off
+{
+  const make = (type, x = 0, more) => ({ type, ...(({ w, d, h, elev = 0 }) => ({ w, d, h, elev }))(BY_TYPE[type] || { w: 20, d: 20, h: 30 }), x, y: 0, rot: 0, ...more });
+  const over = (it, ...others) => { stand(it, [{ height: 240, points: [[-500, -500], [500, -500], [500, 500], [-500, 500]], items: [it, ...others] }]); return it.elev; };
+  const tv = make('tv'), board = make('sideboard');
+  assert.equal(over(tv, board), 85, 'a TV on its feet on a sideboard');
+  assert.ok(tv.feet && tv.ownElev === 55);
+  assert.equal(over(tv, board), 85, 'and it stays there');
+  tv.x = 200;
+  assert.equal(over(tv, board), 55, 'back down');
+  assert.ok(!('feet' in tv) && !('ownElev' in tv));
+  assert.equal(over(make('tv'), make('tvunit')), 55);
+  assert.equal(over(make('tv', 0, { elev: 110 }), board), 110, 'on the wall, higher already');
+  assert.equal(over(make('tv'), make('bookcase')), 55, 'no room under the ceiling');
+  assert.equal(over(make('tablelamp'), make('base'), make('wallunit')), 94, 'on the worktop, under the wall unit');
+  assert.equal(over(make('plant'), make('desk')), 75);
+  assert.equal(over(make('macbook', 0, { elev: 0 }), make('sofa3')), 42.5, 'on the seat');
+  assert.equal(over(make('picture', 0, { elev: 60 }), make('sofa3')), 85, 'above the back');
+  for (const under of ['chair', 'officechair', 'bedside', 'sofa2', 'rug']) assert.equal(over(make(under), make('dining')), 0, under);
+  assert.equal(over(make('washer'), make('worktop')), 0);
+  assert.equal(over(make('washer'), make('washer')), 85, 'stacked');
+  assert.equal(over(make('drawers', 60), make('drawers')), 0, 'overlapping a bit isn’t on top');
+  assert.equal(over(make('custom'), make('dining')), 75);
+  assert.equal(over(make('custom', 80), make('dining')), 0, 'half off the edge');
+  assert.equal(over(make('plant'), make('rug')), 0);
 }
 
 console.log('geom ok');

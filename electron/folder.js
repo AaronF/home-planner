@@ -106,11 +106,14 @@ export function setupFolder(window) {
     return { folder: dir, hasPlan: fs.existsSync(path.join(dir, 'plan.json')) };
   });
   // A new project's folder beside the current one: for …/House/12 Example Street/Home Planner, a project
-  // called Cottage goes in …/House/Cottage/Home Planner. Not one that already has a plan in it.
-  ipcMain.handle('folder-new', (e, name) => {
+  // called Cottage goes in …/House/Cottage/Home Planner. Or, with parent (where Settings says new projects
+  // go), in <parent>/Cottage. Not one that already has a plan in it.
+  ipcMain.handle('folder-new', (e, name, parent) => {
     const clean = String(name).replace(/[/:\\]/g, '-').trim();
-    if (!folder || !clean || clean === '.' || clean === '..') return { error: 'needs a name' };
-    const dir = path.basename(folder) === 'Home Planner' ? path.join(path.dirname(path.dirname(folder)), clean, 'Home Planner') : path.join(path.dirname(folder), clean);
+    if (!clean || clean === '.' || clean === '..') return { error: 'needs a name' };
+    if (parent ? !path.isAbsolute(String(parent)) : !folder) return { error: 'there’s no folder to put it in' };
+    if (parent && !fs.existsSync(parent)) return { error: `couldn’t find ${parent}` }; // e.g. a drive that's gone
+    const dir = parent ? path.join(parent, clean) : path.basename(folder) === 'Home Planner' ? path.join(path.dirname(path.dirname(folder)), clean, 'Home Planner') : path.join(path.dirname(folder), clean);
     if (fs.existsSync(path.join(dir, 'plan.json'))) return { error: `there’s already a plan in ${dir}` };
     try { fs.mkdirSync(dir, { recursive: true }); return { folder: dir }; } catch (err) { return { error: err.message }; }
   });

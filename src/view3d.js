@@ -268,7 +268,7 @@ export function createView3d(container, app) {
   // of furniture on its own (just moved, if that's all that's different).
   function createStage(ctx, shadowSize = 2048) {
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#d5d7db');
+    scene.background = new THREE.Color();
     // balanced so a wall shows roughly its paint colour: ~80% from all-round light, up to ~20% more facing the sun
     const hemi = new THREE.HemisphereLight(0xffffff, 0xe6e0d6, 2.95);
     const sun = new THREE.DirectionalLight(0xffffff, 0.63);
@@ -282,8 +282,13 @@ export function createView3d(container, app) {
     scene.add(hemi, sun, sun.target, grid, house);
 
     const floors = new Map(), pieces = new Map(); // level id -> { group, shell, key }, item id -> { group, key }
-    const stage = { ctx, scene, house, sun, walls: [], solid: [], posts: [], build, dispose, clear, cutaway };
+    const stage = { ctx, scene, house, sun, walls: [], solid: [], posts: [], build, dispose, clear, cutaway, backdrop };
     stages.add(stage);
+
+    function backdrop(dark) {
+      scene.background.set(dark ? '#24272b' : '#d5d7db');
+      grid.material.color.setScalar(dark ? 0.085 : 1); // (its lines have their own colours, which this darkens)
+    }
 
     function clear() {
       for (const f of floors.values()) discard(f.group);
@@ -981,17 +986,19 @@ export function createView3d(container, app) {
     main.build();
     dirty = !!cells; // (while comparing, the pictures still need doing)
   }
-  function draw(stage) {
+  // Pictures to keep (light: true) are the same whichever way the app looks.
+  function draw(stage, light) {
+    stage.backdrop(app.dark && !light);
     stage.cutaway();
     if (stage.shadowsDue) renderer.shadowMap.needsUpdate = true;
     stage.shadowsDue = false;
     renderer.render(stage.scene, camera);
   }
-  function drawMain() {
+  function drawMain(light) {
     if (cells) { lens(container.clientWidth / container.clientHeight); cells.due = true; } // (a thumbnail, while comparing)
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, container.clientWidth, container.clientHeight);
-    draw(main);
+    draw(main, light);
   }
   function lens(aspect, fov = 50) {
     if (camera.aspect === aspect && camera.fov === fov) return;
@@ -1025,7 +1032,7 @@ export function createView3d(container, app) {
     dirty = true;
   }
   const GAP = 3;
-  function drawCells() {
+  function drawCells(light) {
     const W = container.clientWidth, H = container.clientHeight, { stages: list, cols } = cells, rows = Math.ceil(list.length / cols);
     const w = (W - GAP * (cols - 1)) / cols, h = (H - GAP * (rows - 1)) / rows;
     if (dirty) list.forEach(s => s.build());
@@ -1034,14 +1041,14 @@ export function createView3d(container, app) {
     const fov = cells.indoors ? 70 : 50, k = Math.max(1, 0.9 / (w / h));
     lens(w / h, (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * k) * 180) / Math.PI);
     renderer.setScissorTest(false);
-    renderer.setClearColor(0xffffff);
+    renderer.setClearColor(app.dark && !light ? 0x0f1113 : 0xffffff);
     renderer.clear();
     renderer.setScissorTest(true);
     list.forEach((s, i) => {
       const at = [(i % cols) * (w + GAP), H - h - Math.floor(i / cols) * (h + GAP), w, h];
       renderer.setViewport(...at);
       renderer.setScissor(...at);
-      draw(s);
+      draw(s, light);
     });
     renderer.setScissorTest(false);
     cells.due = false;
@@ -1071,15 +1078,16 @@ export function createView3d(container, app) {
   const pictures = new Map(), PIC = [104, 78];
   let studio = null;
   function picture(def) {
-    const key = pictureKey(def);
+    const key = pictureKey(def) + (app.dark ? ' dark' : '');
     if (pictures.has(key)) return pictures.get(key);
     if (!studio) {
       const scene = new THREE.Scene(), lamp = new THREE.DirectionalLight(0xffffff, 1.4);
-      scene.background = new THREE.Color('#ffffff');
+      scene.background = new THREE.Color();
       lamp.position.set(2, 4, 5);
       scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c8, 2.3), lamp);
       studio = { scene, camera: new THREE.PerspectiveCamera(24, PIC[0] / PIC[1], 0.01, 200) };
     }
+    studio.scene.background.set(app.dark ? '#4a4f55' : '#ffffff');
     const g = buildItem({ ...def, id: 'picture', name: '', rot: 0 }, null, false), box = new THREE.Box3().setFromObject(g);
     const c = box.getCenter(new THREE.Vector3()), flat = def.d < def.h / 5 || def.wall; // flat against a wall: more from the front
     const dir = new THREE.Vector3(flat ? 0.45 : 0.75, def.h < def.d / 5 ? 1.1 : 0.55, 1).normalize();
@@ -1165,7 +1173,7 @@ export function createView3d(container, app) {
     if (!w || !h) return null;
     fitCanvas(); // (it may have just changed)
     if (dirty || cells) buildMain();
-    drawMain(); // draw now: the WebGL buffer is only readable straight after a render
+    drawMain(true); // draw now: the WebGL buffer is only readable straight after a render
     const c = document.createElement('canvas');
     c.width = 240;
     c.height = Math.round((240 * h) / w);
@@ -1177,11 +1185,12 @@ export function createView3d(container, app) {
   function snapshot() {
     if (!container.clientWidth) return null;
     if (cells) { // the comparison, all of it
-      drawCells();
+      drawCells(true);
+      cells.due = true;
       return canvas.toDataURL('image/png');
     }
     if (dirty) buildMain();
-    drawMain();
+    drawMain(true);
     return renderer.domElement.toDataURL('image/png');
   }
 

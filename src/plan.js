@@ -1,12 +1,28 @@
 import { area, bayOutline, clamp, interiorPoint, dist, inItem, itemAxes, itemCorners, itemExtent, labelSpot, linkWalls, pointInPolygon, resolveOpening, roomOuter, shorten, thicknessAt, wallInfo, wallQuads } from './geom.js';
 import { BY_TYPE, ELECTRICS, bifoldPanels } from './furniture.js';
-import { drawSymbol, paler } from './symbols.js';
+import { deep, drawSymbol, paler } from './symbols.js';
 import { RUG_COLOUR2, rugCanvas } from './textures.js';
 import { allSwings, checkLayout, itemsInWalls } from './checks.js';
 import { SOCKET_CLEAR, ZONE2, wetAreas } from './electrics.js';
 import { getModel } from './models.js';
 
-const ACCENT = '#1b5bd0', INK = '#34383c', TEXT = '#1d2023', MUTED = '#5a6167', PAPER = '#f2f3f4', RED = '#d92d20';
+// What the plan's drawn with, light and dark (see use()). Anything printed or saved is always light.
+const LIGHT = {
+  ACCENT: '#1b5bd0', ON_ACCENT: '#ffffff', INK: '#34383c', WALL: '#34383c', TEXT: '#1d2023', MUTED: '#5a6167', PAPER: '#f2f3f4', RED: '#d92d20', DEEP_RED: '#b3261e',
+  GAP: '#ffffff', GLASS: '#e6eef3', PATCH: '#ffffffd9', SIZE: '#4a5157', ROOF: '#8a6a5c', EDGE: '#5d646a', SOFT: '#7b838a', FAINT: '#b4babf', BELOW: '#a9b0b6',
+  GRID: ['#e8eaec', '#d8dbde'], NOTE: '#fff7d6', NOTE_EDGE: '#a16207', ZONE: '#1d4ed8', ORANGE: '#c2410c', DIAL: '#ffffff', DIAL_EDGE: '#c3c8cc', DIAL_TAIL: '#9aa1a7',
+};
+const DARK = {
+  ACCENT: '#82aeff', ON_ACCENT: '#10203a', INK: '#a9b0b7', WALL: '#5c636a', TEXT: '#e9ebed', MUTED: '#a4abb2', PAPER: '#16181a', RED: '#ff6b5e', DEEP_RED: '#ff8f85',
+  GAP: '#2b2e31', GLASS: '#2c3b46', PATCH: '#16181ad9', SIZE: '#c6cbd0', ROOF: '#c49a87', EDGE: '#a3abb2', SOFT: '#8d959c', FAINT: '#5b6268', BELOW: '#5b6268',
+  GRID: ['#1f2225', '#2d3135'], NOTE: '#463c1c', NOTE_EDGE: '#d9a93a', ZONE: '#9dbdff', ORANGE: '#ff9a62', DIAL: '#272a2e', DIAL_EDGE: '#474d53', DIAL_TAIL: '#6d747b',
+};
+let ACCENT, ON_ACCENT, INK, WALL, TEXT, MUTED, PAPER, RED, DEEP_RED, GAP, GLASS, PATCH, SIZE, ROOF, EDGE, SOFT, FAINT, BELOW, GRID, NOTE, NOTE_EDGE, ZONE, ORANGE, DIAL, DIAL_EDGE, DIAL_TAIL, night;
+function use(dark) {
+  night = dark;
+  ({ ACCENT, ON_ACCENT, INK, WALL, TEXT, MUTED, PAPER, RED, DEEP_RED, GAP, GLASS, PATCH, SIZE, ROOF, EDGE, SOFT, FAINT, BELOW, GRID, NOTE, NOTE_EDGE, ZONE, ORANGE, DIAL, DIAL_EDGE, DIAL_TAIL } = dark ? DARK : LIGHT);
+}
+use(false);
 // What to do next with each tool, shown over the plan
 const HINTS = {
   draw: 'Click each corner of the room. To set a length exactly, type it and press Enter.',
@@ -793,7 +809,7 @@ export function createPlan(canvas, app) {
     const w = ctx.measureText(text).width + 10;
     ctx.fillStyle = ACCENT;
     ctx.beginPath(); ctx.roundRect(-w / 2, -8, w, 16, 4); ctx.fill();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = ON_ACCENT;
     ctx.fillText(text, 0, 0.5);
     ctx.restore();
   }
@@ -814,7 +830,7 @@ export function createPlan(canvas, app) {
   }
 
   function grid(W, H) {
-    for (const [step, color] of [[view.s * 10 >= 8 ? 10 : 50, '#e8eaec'], [100, '#d8dbde']]) {
+    for (const [step, color] of [[view.s * 10 >= 8 ? 10 : 50, GRID[0]], [100, GRID[1]]]) {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -835,12 +851,12 @@ export function createPlan(canvas, app) {
     const sel = app.sel?.roomId === room.id ? app.sel : null;
 
     if (!bare) {
-      ctx.fillStyle = app.trace() && !forPrint ? room.floor.colour + '59' : paler(room.floor.colour, 0.66); // (so a picture being traced shows through)
+      ctx.fillStyle = app.trace() && !forPrint ? room.floor.colour + '59' : night ? deep(room.floor.colour, 0.25, 0.39, 1) : paler(room.floor.colour, 0.66); // (so a picture being traced shows through)
       ctx.beginPath(); path(pts); ctx.fill();
     }
 
-    ctx.fillStyle = INK;
-    ctx.strokeStyle = INK; // hairline stroke closes the seams between neighbouring wall pieces
+    ctx.fillStyle = WALL;
+    ctx.strokeStyle = WALL; // hairline stroke closes the seams between neighbouring wall pieces
     ctx.lineWidth = 1;
     ctx.beginPath(); quads.flat(1).forEach(q => path(q)); ctx.fill(); ctx.stroke();
 
@@ -856,12 +872,12 @@ export function createPlan(canvas, app) {
         const o = resolveOpening(op, w.len, room.height), T = thicknessAt(link[i], (o.u0 + o.u1) / 2);
         const a = add(w.a, w.d, o.u0), b = add(w.a, w.d, o.u1);
         const quad = [a, b, add(b, w.n, -T), add(a, w.n, -T)];
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = GAP;
         ctx.beginPath(); path(quad); ctx.fill();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 1;
         if (op.type === 'window' && op.bay && !op.foreign) { // drawn by the room it belongs to
-          ctx.fillStyle = '#e6eef3';
+          ctx.fillStyle = GLASS;
           ctx.beginPath(); path(bayOutline(w, T, o, op), false); ctx.fill(); ctx.stroke();
         }
         if (op.type === 'window' && op.treatment && !op.foreign && !bare) { // curtain pole / blind, just inside
@@ -944,7 +960,7 @@ export function createPlan(canvas, app) {
     ctx.font = '600 11px system-ui';
     rooms.forEach((room, j) => wallInfo(room.points).forEach((w, i) => {
       const depth = Math.max(...room.points.map(p => (p[0] - w.a[0]) * w.n[0] + (p[1] - w.a[1]) * w.n[1])) * view.s;
-      if (wallDims(room, links[j][i], i, 16, TEXT, '#b4babf') && depth > 150) dimension(add(w.a, w.n, 34 / view.s), add(w.b, w.n, 34 / view.s), undefined, TEXT, '#b4babf');
+      if (wallDims(room, links[j][i], i, 16, TEXT, FAINT) && depth > 150) dimension(add(w.a, w.n, 34 / view.s), add(w.b, w.n, 34 / view.s), undefined, TEXT, FAINT);
     }));
   }
 
@@ -1013,18 +1029,18 @@ export function createPlan(canvas, app) {
     labelled.set(room, c);
     if (!spot) {
       const [x, y] = toScreen(c);
-      ctx.fillStyle = '#ffffffd9';
+      ctx.fillStyle = PATCH;
       ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 5); ctx.fill();
     }
     label(room.name, add(c, [0, -8 / view.s]), 0, TEXT);
     ctx.font = '11px system-ui';
-    label(size, add(c, [0, 8 / view.s]), 0, '#4a5157'); // (dark enough on any floor)
+    label(size, add(c, [0, 8 / view.s]), 0, SIZE); // (dark enough on any floor)
   }
 
   function drawItem(it, inWall) {
     const single = app.sel?.itemId === it.id, selected = single || !!app.picked?.has(it.id), corners = itemCorners(it), { ax, ay } = itemAxes(it);
     if (isRoof(it)) { // outline and ridge only, so the rooms underneath stay visible
-      ctx.strokeStyle = selected ? ACCENT : '#8a6a5c';
+      ctx.strokeStyle = selected ? ACCENT : ROOF;
       ctx.lineWidth = selected ? 2 : 1.5;
       ctx.setLineDash([8, 4]);
       ctx.beginPath(); path(corners);
@@ -1065,7 +1081,7 @@ export function createPlan(canvas, app) {
     };
     let known = true;
     if (def?.rug) {
-      ctx.fillStyle = paler(it.colour, 0.45);
+      ctx.fillStyle = night ? deep(it.colour, 0.3, 0.48, 0.8) : paler(it.colour, 0.45);
       outline(); ctx.fill();
       if (it.pattern && it.pattern !== 'plain') { // the rug's own pattern, inside its outline
         ctx.save();
@@ -1076,7 +1092,7 @@ export function createPlan(canvas, app) {
         ctx.drawImage(rugCanvas(it.pattern, it.colour, it.colour2 || RUG_COLOUR2, it.d / it.w, !!round), (-it.w / 2) * view.s, (-it.d / 2) * view.s, it.w * view.s, it.d * view.s);
         ctx.restore();
       }
-      ctx.strokeStyle = '#7b838a';
+      ctx.strokeStyle = SOFT;
       ctx.lineWidth = 1;
       ctx.stroke();
     } else {
@@ -1084,12 +1100,12 @@ export function createPlan(canvas, app) {
       ctx.translate(cx, cy);
       ctx.rotate((it.rot * Math.PI) / 180);
       ctx.scale(view.s, view.s);
-      ctx.strokeStyle = '#5d646a';
+      ctx.strokeStyle = EDGE;
       ctx.lineJoin = 'round';
       ctx.lineWidth = clamp(2.2 * view.s, 0.8, 1.6) * px;
       if (it.elev && !def?.ceiling) ctx.setLineDash([4 * px, 3 * px]); // wall-mounted / raised
       if (inWall) ctx.globalAlpha = 0.5;
-      known = drawSymbol(ctx, it, def, px);
+      known = drawSymbol(ctx, it, def, px, night);
       ctx.restore();
     }
     if (inWall || selected) {
@@ -1100,7 +1116,7 @@ export function createPlan(canvas, app) {
     // things without a symbol of their own say what they are
     if (!known && it.w * view.s > 44 && it.d * view.s > 14) {
       ctx.font = '11px system-ui';
-      label(shorten(it.name, it.w * view.s - 8, t => ctx.measureText(t).width), [it.x, it.y], Math.atan2(ax[1], ax[0]), TEXT); // within its outline
+      label(shorten(it.name, it.w * view.s - 8, t => ctx.measureText(t).width), [it.x, it.y], Math.atan2(ax[1], ax[0]), night ? '#ffffff' : TEXT); // within its outline
     }
   }
 
@@ -1119,7 +1135,7 @@ export function createPlan(canvas, app) {
     ctx.translate(...toScreen(add([it.x, it.y], ay, -it.d / 2)));
     ctx.rotate(Math.atan2(ax[1], ax[0]));
     ctx.strokeStyle = colour;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = GAP;
     ctx.lineWidth = 1.5;
     const line = (x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
     if (shape === 'socket') { // a half circle on the wall, a stalk per outlet
@@ -1154,7 +1170,7 @@ export function createPlan(canvas, app) {
     for (const note of notes()) {
       if (forPrint && !note.text?.trim()) continue;
       const b = noteBox(note), sel = app.sel?.noteId === note.id && !forPrint, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-      ctx.strokeStyle = ctx.fillStyle = sel ? ACCENT : '#a16207';
+      ctx.strokeStyle = ctx.fillStyle = sel ? ACCENT : NOTE_EDGE;
       ctx.lineWidth = 1.5;
       if (note.to) { // from the edge of the note to the tip, with a head
         const [tx, ty] = toScreen(note.to), dx = tx - cx, dy = ty - cy, a = Math.atan2(dy, dx);
@@ -1167,12 +1183,12 @@ export function createPlan(canvas, app) {
         }
         if (sel) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(tx, ty, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
       }
-      ctx.fillStyle = '#fff7d6';
+      ctx.fillStyle = NOTE;
       ctx.lineWidth = sel ? 2 : 1;
       ctx.beginPath(); ctx.roundRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 4); ctx.fill(); ctx.stroke();
       ctx.font = NOTE_FONT;
       ctx.textAlign = 'left';
-      ctx.fillStyle = note.text ? TEXT : '#7b838a';
+      ctx.fillStyle = note.text ? TEXT : SOFT;
       b.lines.forEach((l, i) => ctx.fillText(l, b.x0 + 7, b.y0 + 4 + NOTE_LINE * (i + 0.5)));
     }
     ctx.restore();
@@ -1196,14 +1212,14 @@ export function createPlan(canvas, app) {
       }
       ctx.fillStyle = '#2563eb33';
       ctx.beginPath(); wet.forEach(w => path(w.z1)); ctx.fill();
-      ctx.fillStyle = '#1d4ed8';
+      ctx.fillStyle = ZONE;
       ctx.font = '600 10px system-ui';
       const name = labelled.get(room), clear = p => pointInPolygon(p, room.points) && (Math.abs(p[0] - name[0]) * view.s > 60 || Math.abs(p[1] - name[1]) * view.s > 26);
       for (const { it } of wet) { // zone 2's label on a side with room for it, clear of the room's name
         const around = Array.from({ length: 16 }, (_, k) => [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)]);
         const d = around.find(d => clear(add([it.x, it.y], d, itemExtent(it, d) + ZONE2 / 2)));
-        label('Zone 1', [it.x, it.y + 12 / view.s], 0, '#1d4ed8');
-        if (d) label('Zone 2', add([it.x, it.y], d, itemExtent(it, d) + ZONE2 / 2), 0, '#1d4ed8');
+        label('Zone 1', [it.x, it.y + 12 / view.s], 0, ZONE);
+        if (d) label('Zone 2', add([it.x, it.y], d, itemExtent(it, d) + ZONE2 / 2), 0, ZONE);
       }
       ctx.restore();
     }
@@ -1218,7 +1234,7 @@ export function createPlan(canvas, app) {
     for (const i of [...list.filter(c => c.key !== hot), ...list.filter(c => c.key === hot)]) {
       const on = i.key === hot;
       ctx.fillStyle = on ? RED + '59' : RED + '29';
-      ctx.strokeStyle = on ? '#b3261e' : RED + '8c';
+      ctx.strokeStyle = on ? DEEP_RED : RED + '8c';
       ctx.lineWidth = on ? 2.5 : 1.5;
       ctx.beginPath(); path(i.shape || i.line, !!i.shape);
       if (i.shape) ctx.fill();
@@ -1236,6 +1252,21 @@ export function createPlan(canvas, app) {
     ctx.restore();
   }
 
+  // A picture with its light and dark swapped and its colours kept: black lines on white turn white on black.
+  // (Done with blending, as Safari can't do ctx.filter.)
+  function darkened(img) {
+    const out = document.createElement('canvas'), k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight)), g = out.getContext('2d');
+    const w = (out.width = Math.max(1, Math.round(img.naturalWidth * k))), h = (out.height = Math.max(1, Math.round(img.naturalHeight * k)));
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    g.drawImage(img, 0, 0, w, h);
+    g.globalCompositeOperation = 'difference';
+    g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'color';
+    g.drawImage(img, 0, 0, w, h);
+    return out;
+  }
+
   // The floor plan image being traced, if this floor has one.
   const images = new Map();
   function drawTrace() {
@@ -1246,15 +1277,16 @@ export function createPlan(canvas, app) {
       getModel(t.imageId).then(rec => {
         if (!rec) return;
         const img = new Image();
-        img.onload = () => { images.set(t.imageId, img); draw(); };
+        img.onload = () => { images.set(t.imageId, { img }); draw(); };
         img.src = URL.createObjectURL(new Blob([rec.data]));
       });
     }
-    const img = images.get(t.imageId);
-    if (!img) return;
+    const known = images.get(t.imageId);
+    if (!known) return;
+    const { img } = known, shown = night ? (known.dark ??= darkened(img)) : img;
     const [x, y] = toScreen([t.x, t.y]);
     ctx.globalAlpha = t.opacity;
-    ctx.drawImage(img, x, y, img.naturalWidth * t.scale * view.s, img.naturalHeight * t.scale * view.s);
+    ctx.drawImage(shown, x, y, img.naturalWidth * t.scale * view.s, img.naturalHeight * t.scale * view.s);
     ctx.globalAlpha = 1;
   }
 
@@ -1290,7 +1322,7 @@ export function createPlan(canvas, app) {
 
     if (drag?.kind === 'newNote' && drag.moved) { // the arrow being drawn out
       ctx.save();
-      ctx.strokeStyle = '#a16207'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = NOTE_EDGE; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
       ctx.beginPath(); path([drag.p0, drag.p1], false); ctx.stroke();
       ctx.restore();
     }
@@ -1323,16 +1355,16 @@ export function createPlan(canvas, app) {
     if (app.scaleLine) {
       const a = app.scaleLine.a, b = app.scaleLine.b || (app.tool === 'scale' ? mouse : a);
       ctx.font = '600 12px system-ui';
-      dimension(a, b, app.scaleLine.b ? 'How long?' : '', '#b3261e');
+      dimension(a, b, app.scaleLine.b ? 'How long?' : '', DEEP_RED);
     }
     if (app.tool === 'measure') {
       const a = measure?.a, b = measure?.b || cursor;
       if (cursor && !measure?.b) { const [x, y] = toScreen(cursor); ctx.strokeRect(x - 4, y - 4, 8, 8); }
       if (a && b) {
         ctx.font = '600 12px system-ui';
-        dimension(a, b, `${Math.round(dist(a, b))} cm`, '#c2410c');
+        dimension(a, b, `${Math.round(dist(a, b))} cm`, ORANGE);
         ctx.font = '11px system-ui';
-        label(`↔ ${Math.round(Math.abs(b[0] - a[0]))}   ↕ ${Math.round(Math.abs(b[1] - a[1]))}`, add(b, [0, 16 / view.s]), 0, '#c2410c');
+        label(`↔ ${Math.round(Math.abs(b[0] - a[0]))}   ↕ ${Math.round(Math.abs(b[1] - a[1]))}`, add(b, [0, 16 / view.s]), 0, ORANGE);
       }
     }
 
@@ -1353,18 +1385,18 @@ export function createPlan(canvas, app) {
     const x = W - 34, y = 34, a = ((app.state.site?.north ?? 0) * Math.PI) / 180, tip = [Math.sin(a), -Math.cos(a)];
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#c3c8cc';
+    ctx.fillStyle = DIAL;
+    ctx.strokeStyle = DIAL_EDGE;
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(0, 0, 20, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
     ctx.rotate(a);
-    ctx.fillStyle = '#b3261e';
+    ctx.fillStyle = DEEP_RED;
     ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(5, 2); ctx.lineTo(-5, 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#9aa1a7';
+    ctx.fillStyle = DIAL_TAIL;
     ctx.beginPath(); ctx.moveTo(0, 15); ctx.lineTo(5, 2); ctx.lineTo(-5, 2); ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.font = '600 10px system-ui';
-    ctx.fillStyle = '#b3261e';
+    ctx.fillStyle = DEEP_RED;
     ctx.fillText('N', x + tip[0] * 28, y + tip[1] * 28);
   }
 
@@ -1392,6 +1424,7 @@ export function createPlan(canvas, app) {
   // Everything on the plan, W x H (css px) on the current ctx. forPrint leaves out the trace image,
   // tool overlays and selection.
   function paint(W, H, forPrint) {
+    use(!!app.dark && !forPrint);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '11px system-ui';
@@ -1400,7 +1433,7 @@ export function createPlan(canvas, app) {
     if (!forPrint) drawTrace();
     if (!forPrint && ['draw', 'rect', 'measure'].includes(app.tool)) grid(W, H); // a grid while there's something to line up
     // the floor below, faintly, to trace upstairs walls over
-    ctx.strokeStyle = '#a9b0b6';
+    ctx.strokeStyle = BELOW;
     ctx.lineWidth = 1;
     ctx.setLineDash([5, 4]);
     for (const r of bare ? [] : app.roomsBelow()) {

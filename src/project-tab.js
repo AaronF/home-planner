@@ -7,6 +7,7 @@ import { BY_TYPE, ELECTRICS } from './furniture.js';
 import { checkLayout } from './checks.js';
 import { quantities } from './quantities.js';
 import { hoursText } from './view-panel.js';
+import { setTheme, theme } from './theme.js';
 
 const TITLES = {
   paint: 'Paint and flooring', shop: 'Shopping list', check: 'Check the layout', trace: 'Trace a floor plan', bring: 'Bring in rooms',
@@ -90,6 +91,9 @@ export function createProjectTab(app, kit) {
         row('colours', 'colours', kit.myColours().length ? many(kit.myColours().length, 'colour') + ' you’ve kept' : 'Keep paint colours by name'),
         kit.canUseFolder && row('where', 'folder', kit.whereKept()),
         row('help', 'help', 'Drawing, dragging and keys')),
+      h('h3', {}, 'Appearance'),
+      segment('Appearance', theme(), [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']], setTheme),
+      h('p', { class: 'note' }, `Automatic matches your ${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'device' : 'computer'}. Prints and saved pictures always stay light.`),
     ];
   }
 
@@ -263,7 +267,7 @@ export function createProjectTab(app, kit) {
   function roomShape(r) {
     const xs = r.points.map(p => p[0]), ys = r.points.map(p => p[1]), [x, y] = [Math.min(...xs), Math.min(...ys)], w = Math.max(...xs) - x, d = Math.max(...ys) - y, k = Math.min(50 / w, 42 / d);
     const t = document.createElement('template');
-    t.innerHTML = `<svg aria-hidden="true" width="56" height="48" viewBox="0 0 56 48" stroke="#343b42" stroke-width="2.5"><path/></svg>`;
+    t.innerHTML = `<svg aria-hidden="true" width="56" height="48" viewBox="0 0 56 48" stroke="var(--ink)" stroke-width="2.5"><path/></svg>`;
     const path = t.content.querySelector('path');
     path.setAttribute('d', `M${r.points.map(p => `${((p[0] - x) * k + 28 - (w * k) / 2).toFixed(1)} ${((p[1] - y) * k + 24 - (d * k) / 2).toFixed(1)}`).join('L')}z`);
     path.setAttribute('fill', r.floor.colour);
@@ -317,16 +321,16 @@ export function createProjectTab(app, kit) {
     const t = document.createElement('template'), pts = rooms.flatMap(r => r.points), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], k = 105 / Math.max(x1 - x0, y1 - y0, 1);
     const foot = rooms.map(r => `M${r.points.map(p => `${((p[0] - (x0 + x1) / 2) * k).toFixed(1)} ${((p[1] - (y0 + y1) / 2) * k).toFixed(1)}`).join('L')}z`).join('');
-    t.innerHTML = `<svg class="compass" aria-hidden="true" viewBox="-130 -130 260 260"><circle r="112" fill="#f2f3f4"/><circle r="112" fill="none" stroke="#dcdfe2" stroke-width="22"/>
-      <path data-k="arc" fill="none" stroke="#ffc93d" stroke-width="6" stroke-linecap="round"/><path d="${foot}" fill="#4a5157" stroke="#f2f3f4" stroke-width="1.6"/>
-      <circle data-k="spot" r="15" fill="#1b5bd0"/>${['N', 'E', 'S', 'W'].map(d => `<text data-k="${d}">${d}</text>`).join('')}</svg>`;
+    t.innerHTML = `<svg class="compass" aria-hidden="true" viewBox="-130 -130 260 260"><circle r="112" fill="var(--plan)"/><circle r="112" fill="none" stroke="var(--line)" stroke-width="22"/>
+      <path data-k="arc" fill="none" stroke="#ffc93d" stroke-width="6" stroke-linecap="round"/><path d="${foot}" fill="var(--muted)" stroke="var(--plan)" stroke-width="1.6"/>
+      <circle data-k="spot" r="15" fill="var(--accent)"/>${['N', 'E', 'S', 'W'].map(d => `<text data-k="${d}">${d}</text>`).join('')}</svg>`;
     const ring = t.content.firstChild, part = name => ring.querySelector(`[data-k=${name}]`), facing = h('span'), slider = h('input', { type: 'range', min: 0, max: 359, step: 1, value: site.north });
     const suns = [['Morning', 90], ['Midday', 180], ['Evening', 270]].map(([when, from]) => { const who = h('span'); return { from, who, el: h('div', { class: 'sun-row' }, h('b', {}, when), who) }; });
     const words = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
     function draw() {
       const at = (deg, r) => [Math.sin(deg * rad) * r, -Math.cos(deg * rad) * r].map(v => v.toFixed(1));
       ['N', 'E', 'S', 'W'].forEach((d, i) => { const [x, y] = at(site.north + i * 90, 112); part(d).setAttribute('x', x); part(d).setAttribute('y', +y + 5.2); });
-      part('N').style.fill = '#fff';
+      part('N').style.fill = 'var(--paper)';
       const [x, y] = at(site.north, 112), a = at(site.north + 90, 86), b = at(site.north + 270, 86);
       part('spot').setAttribute('cx', x);
       part('spot').setAttribute('cy', y);

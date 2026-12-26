@@ -4,7 +4,7 @@
 // That storage lives in ~/Library/Application Support/Home Planner, outside the app, so it survives
 // quitting, reinstalling and updating. It's tied to the productName and to loading the page from
 // file://; change either and a new version starts with empty storage.
-import { app, BrowserWindow, Menu, MenuItem, dialog, shell } from 'electron';
+import { app, BrowserWindow, Menu, MenuItem, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import path from 'node:path';
 import pkg from '../package.json' with { type: 'json' };
 import { isNewer, latestRelease } from './updates.js';
@@ -33,11 +33,18 @@ async function checkForUpdates(win, asked) {
   }
 }
 
+const paper = () => (nativeTheme.shouldUseDarkColors ? '#1c1e21' : '#ffffff');
+
 app.whenReady().then(() => {
   const win = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#ffffff',
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, backgroundColor: paper(),
+    show: false, // until the page has said whether it's light or dark, so it doesn't flash
     webPreferences: { preload: path.join(import.meta.dirname, 'preload.cjs') }, // folder storage
   });
+  win.once('ready-to-show', () => win.show());
+  // the title bar, menus and dialogs match what's chosen in the app (see src/theme.js)
+  ipcMain.on('theme', (e, to) => { nativeTheme.themeSource = to === 'light' || to === 'dark' ? to : 'system'; });
+  nativeTheme.on('updated', () => win.isDestroyed() || win.setBackgroundColor(paper()));
   setupFolder(win);
   win.loadFile(path.join(import.meta.dirname, '../dist/index.html'));
   // shopping-list links open in the normal browser, not inside the app

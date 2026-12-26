@@ -6,9 +6,12 @@ import { BY_TYPE, ELECTRICS } from './furniture.js';
 import { SOCKET_CLEAR, ZONE_TOP, distToPolygon, wetAreas, zoneAt } from './electrics.js';
 
 const NEAR = 25; // furniture this close to the wall (cm) shows on it
-const INK = '#1d2023', LINE = '#34383c', DIM = '#7b838a';
+const LIGHT = { INK: '#1d2023', LINE: '#34383c', DIM: '#7b838a', PAPER: '#ffffff', WALL: '#f4f5f6', SKIRTING: '#c3c8cc', GLASS: '#e6eef3', SMALL: '#5a6167', NAME: '#4a5157', DOTS: '#b4babf', ZONE: '#1d4ed8', RED: '#b91c1c' };
+const DARK = { INK: '#e9ebed', LINE: '#9aa2aa', DIM: '#8d959c', PAPER: '#1c1e21', WALL: '#2b2f33', SKIRTING: '#5b6268', GLASS: '#2c3b46', SMALL: '#a4abb2', NAME: '#d5d9dc', DOTS: '#5b6268', ZONE: '#9dbdff', RED: '#ff8f85' };
 
-export function elevationImage(room, i, rooms) {
+// dark: to look at in dark mode; what's printed or saved is always light.
+export function elevationImage(room, i, rooms, dark) {
+  const { INK, LINE, DIM, PAPER, WALL, SKIRTING, GLASS, SMALL, NAME, DOTS, ZONE, RED } = dark ? DARK : LIGHT;
   const w = wallInfo(room.points)[i], wall = room.walls[i], H = room.height, link = linkWalls(rooms)[rooms.indexOf(room)][i];
   // from inside, the wall's start is on the left, unless the room was drawn the other way round
   const flip = w.n[1] * w.d[0] - w.n[0] * w.d[1] < 0;
@@ -20,7 +23,7 @@ export function elevationImage(room, i, rooms) {
   out.height = HT * 2;
   const g = out.getContext('2d');
   g.setTransform(2, 0, 0, 2, 0, 0);
-  g.fillStyle = '#fff';
+  g.fillStyle = PAPER;
   g.fillRect(0, 0, W, HT);
   const text = (t, x, y, { font = '11px system-ui', colour = INK, align = 'center', angle = 0 } = {}) => {
     g.save(); g.translate(x, y); g.rotate(angle);
@@ -38,7 +41,7 @@ export function elevationImage(room, i, rooms) {
   const up = (x, y0, y1, t) => { line(x, y0, x, y1); line(x - 4, y0, x + 4, y0); line(x - 4, y1, x + 4, y1); text(t, x + 5, (y0 + y1) / 2, { font: '600 11px system-ui', align: 'left' }); };
 
   text(`${room.name}: wall ${i + 1} of ${room.walls.length}`, 24, 34, { font: '600 20px system-ui', align: 'left' });
-  text(`${Math.round(w.len)} cm long, ${H} cm high, seen from inside the room. Sockets, switches and wall lights are measured to their middle, from the left-hand corner and from the floor.`, 24, 58, { font: '12px system-ui', colour: '#5a6167', align: 'left' });
+  text(`${Math.round(w.len)} cm long, ${H} cm high, seen from inside the room. Sockets, switches and wall lights are measured to their middle, from the left-hand corner and from the floor.`, 24, 58, { font: '12px system-ui', colour: SMALL, align: 'left' });
 
   // where along the wall each bathroom zone (and the 3 m no-socket area) reaches it
   const wet = wetAreas(room), runs = test => {
@@ -53,9 +56,9 @@ export function elevationImage(room, i, rooms) {
   const noSockets = wet.length ? runs(q => Math.min(...wet.map(z => distToPolygon(q, z.z1))) < SOCKET_CLEAR) : [];
 
   // the wall, skirting and dado
-  g.fillStyle = '#f4f5f6';
+  g.fillStyle = WALL;
   g.fillRect(X(0) < X(w.len) ? X(0) : X(w.len), Y(H), w.len * s, H * s);
-  if (wall.skirting.on) line(X(0), Y(wall.skirting.height), X(w.len), Y(wall.skirting.height), '#c3c8cc');
+  if (wall.skirting.on) line(X(0), Y(wall.skirting.height), X(w.len), Y(wall.skirting.height), SKIRTING);
   if (wall.dado.on) { g.setLineDash([6, 4]); line(X(0), Y(wall.dado.height), X(w.len), Y(wall.dado.height), DIM); g.setLineDash([]); }
   g.strokeStyle = LINE;
   g.lineWidth = 2;
@@ -66,12 +69,12 @@ export function elevationImage(room, i, rooms) {
   for (const op of link.openings) {
     const o = resolveOpening(op, w.len, H), x0 = Math.min(X(o.u0), X(o.u1)), x1 = Math.max(X(o.u0), X(o.u1));
     cuts.push(o.u0, o.u1);
-    g.fillStyle = op.type === 'window' ? '#e6eef3' : '#fff';
+    g.fillStyle = op.type === 'window' ? GLASS : PAPER;
     g.fillRect(x0, Y(o.v1), x1 - x0, (o.v1 - o.v0) * s);
     g.strokeStyle = LINE; g.lineWidth = 1.5;
     g.strokeRect(x0, Y(o.v1), x1 - x0, (o.v1 - o.v0) * s);
     if (op.type === 'window') line((x0 + x1) / 2, Y(o.v1), (x0 + x1) / 2, Y(o.v0), LINE);
-    text(`${op.type === 'window' ? 'Window' : 'Door'} ${Math.round(o.u1 - o.u0)} × ${Math.round(o.v1 - o.v0)}${op.type === 'window' ? `, sill ${Math.round(o.v0)}` : ''}`, (x0 + x1) / 2, Y((o.v0 + o.v1) / 2), { colour: '#5a6167' });
+    text(`${op.type === 'window' ? 'Window' : 'Door'} ${Math.round(o.u1 - o.u0)} × ${Math.round(o.v1 - o.v0)}${op.type === 'window' ? `, sill ${Math.round(o.v0)}` : ''}`, (x0 + x1) / 2, Y((o.v0 + o.v1) / 2), { colour: SMALL });
   }
 
   // bathroom zones, see-through over whatever's against the wall
@@ -81,10 +84,10 @@ export function elevationImage(room, i, rooms) {
         g.fillStyle = colour;
         const x0 = Math.min(X(u0), X(u1)), x1 = Math.max(X(u0), X(u1));
         g.fillRect(x0, Y(ZONE_TOP), x1 - x0, ZONE_TOP * s);
-        if (x1 - x0 > 50) text(name, (x0 + x1) / 2, Y(ZONE_TOP) + 12, { font: '600 11px system-ui', colour: '#1d4ed8' });
+        if (x1 - x0 > 50) text(name, (x0 + x1) / 2, Y(ZONE_TOP) + 12, { font: '600 11px system-ui', colour: ZONE });
       }
     }
-    if (zone1.length || zone2.length) { g.setLineDash([6, 4]); line(X(0), Y(ZONE_TOP), X(w.len), Y(ZONE_TOP), '#1d4ed8'); g.setLineDash([]); text(`${ZONE_TOP} cm: top of the zones`, X(flip ? w.len : 0) + 6, Y(ZONE_TOP) - 8, { colour: '#1d4ed8', align: 'left' }); }
+    if (zone1.length || zone2.length) { g.setLineDash([6, 4]); line(X(0), Y(ZONE_TOP), X(w.len), Y(ZONE_TOP), ZONE); g.setLineDash([]); text(`${ZONE_TOP} cm: top of the zones`, X(flip ? w.len : 0) + 6, Y(ZONE_TOP) - 8, { colour: ZONE, align: 'left' }); }
   }
 
   // what stands against the wall: its outline from the side we're looking at, nearest drawn last
@@ -106,7 +109,7 @@ export function elevationImage(room, i, rooms) {
     const x0 = Math.min(X(u0), X(u1)), x1 = Math.max(X(u0), X(u1)), y0 = Y(top), y1 = Y(it.elev || 0);
     if (electric && !zonesDrawn) { zones(); zonesDrawn = true; } // over the furniture, under the sockets
     if (electric) {
-      g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 1.5;
+      g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 1.5;
       g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeRect(x0, y0, x1 - x0, y1 - y0);
       const n = def.shape === 'socket' || def.shape === 'switch' ? Math.max(1, Math.round(it.w / 8)) : 0;
       for (let k = 0; k < n; k++) { const cx = x0 + ((k + 0.5) * (x1 - x0)) / n, cy = (y0 + y1) / 2; g.strokeRect(cx - 2.5, cy - 3, 5, 6); }
@@ -115,7 +118,7 @@ export function elevationImage(room, i, rooms) {
     } else {
       g.fillStyle = it.colour + '55'; g.strokeStyle = DIM; g.lineWidth = 1;
       g.fillRect(x0, y0, x1 - x0, y1 - y0); g.strokeRect(x0, y0, x1 - x0, y1 - y0);
-      if (x1 - x0 > it.name.length * 6 && y1 - y0 > 14) text(it.name, (x0 + x1) / 2, (y0 + y1) / 2, { colour: '#4a5157' });
+      if (x1 - x0 > it.name.length * 6 && y1 - y0 > 14) text(it.name, (x0 + x1) / 2, (y0 + y1) / 2, { colour: NAME });
     }
   }
 
@@ -126,7 +129,7 @@ export function elevationImage(room, i, rooms) {
   const left = Math.min(X(0), X(w.len)), right = Math.max(X(0), X(w.len));
   const xs = [left, ...wired.map(e => e.x).sort((a, b) => a - b), right];
   if (wired.length) for (let k = 0; k < xs.length - 1; k++) across(xs[k], xs[k + 1], T - 30, `${Math.round((xs[k + 1] - xs[k]) / s)}`);
-  for (const e of wired) { g.setLineDash([2, 3]); line(e.x, T - 30, e.x, Y(e.mid), '#b4babf'); g.setLineDash([]); up(e.right + 7, Y(0), Y(e.mid), `${Math.round(e.mid)}`); }
+  for (const e of wired) { g.setLineDash([2, 3]); line(e.x, T - 30, e.x, Y(e.mid), DOTS); g.setLineDash([]); up(e.right + 7, Y(0), Y(e.mid), `${Math.round(e.mid)}`); }
   const us = [...new Set(cuts.map(u => Math.round(u * 10) / 10))].map(X).sort((a, b) => a - b);
   if (us.length > 2) for (let k = 0; k < us.length - 1; k++) across(us[k], us[k + 1], Y(0) + 34, `${Math.round((us[k + 1] - us[k]) / s)}`);
   across(left, right, Y(0) + 64, `${Math.round(w.len)}`);
@@ -135,7 +138,7 @@ export function elevationImage(room, i, rooms) {
     const x0 = Math.min(X(u0), X(u1)), x1 = Math.max(X(u0), X(u1));
     g.fillStyle = '#dc262640';
     g.fillRect(x0, Y(0) + 6, x1 - x0, 6);
-    if (x1 - x0 > 160) text('no sockets: within 3 m of the bath or shower', (x0 + x1) / 2, Y(0) + 20, { colour: '#b91c1c', font: '10px system-ui' });
+    if (x1 - x0 > 160) text('no sockets: within 3 m of the bath or shower', (x0 + x1) / 2, Y(0) + 20, { colour: RED, font: '10px system-ui' });
   }
   // floor line and scale bar
   line(left - 20, Y(0), right + 20, Y(0), LINE, 2);

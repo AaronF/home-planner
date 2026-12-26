@@ -10,6 +10,28 @@ export function paler(hex, k) {
   return '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + 255 * k).toString(16).padStart(2, '0')).join('');
 }
 
+// The same colour for dark mode: its hue kept, with black to white squeezed between two levels of lightness
+// (0 to 1), so paler things stay paler. calm: how much of its strength goes as it darkens (1 for large areas,
+// which look garish otherwise). Worked out in OKLab, where equal steps look equal; just mixing
+// with a dark grey turns everything to mud.
+const deeps = new Map();
+export function deep(hex, from, to, calm = 0.5) {
+  const key = [hex, from, to, calm].join();
+  if (deeps.has(key)) return deeps.get(key);
+  if (deeps.size > 2000) deeps.clear(); // e.g. after dragging about in a colour picker
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const was = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, L = from + (to - from) * was;
+  let A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const k = Math.min((L / Math.max(was, L)) ** calm, 0.09 / Math.max(Math.hypot(A, B), 1e-6)); // (and nothing glaring)
+  A *= k; B *= k;
+  const [x, y, z] = [L + 0.3963377774 * A + 0.2158037573 * B, L - 0.1055613458 * A - 0.0638541728 * B, L - 0.0894841775 * A - 1.291485548 * B].map(v => v ** 3);
+  const out = '#' + [4.0767416621 * x - 3.3077115913 * y + 0.2309699292 * z, -1.2684380046 * x + 2.6097574011 * y - 0.3413193965 * z, -0.0041960863 * x - 0.7034186147 * y + 1.707614701 * z]
+    .map(v => clamp(v, 0, 1)).map(v => Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('');
+  deeps.set(key, out);
+  return out;
+}
+
 // The pen: fills and strokes with whatever's set on the canvas. px: one screen pixel in cm, so details too
 // small to see can be left out.
 function pen(g, px) {
@@ -156,9 +178,10 @@ Object.assign(SYMBOLS, { drawers: SYMBOLS.cabinet, ovenhousing: SYMBOLS.cabinet,
 
 // Draw it at the origin of g, which is set up in cm. Returns whether it's a symbol people will recognise
 // (otherwise it's a plain outline, and could do with its name on).
-export function drawSymbol(g, it, def, px) {
+export function drawSymbol(g, it, def, px, night) {
   const tint = it.type === 'model' ? '#c6cacf' : it.colour;
-  const c = { main: paler(tint, 0.72), soft: paler(tint, 0.5), wet: '#f3f8fb', white: '#ffffff', dark: '#34383c' };
+  const c = night ? { main: deep(tint, 0.3, 0.54), soft: deep(tint, 0.24, 0.46), wet: '#8ba3b2', white: '#c3c7ca', dark: '#121416' }
+    : { main: paler(tint, 0.72), soft: paler(tint, 0.5), wet: '#f3f8fb', white: '#ffffff', dark: '#34383c' };
   const p = pen(g, px), draw = SYMBOLS[def?.shape];
   if (draw) draw(p, it, c, g);
   else if (def?.round) p.oval(0, 0, it.w / 2, it.d / 2, c.main);

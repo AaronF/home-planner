@@ -14,6 +14,15 @@
   <meta property="og:image:alt" content="A furnished flat shown as a floor plan and in 3D">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="/build/icon-small.svg">
+  <meta name="theme-color" content="#ffffff">
+  <script>
+    { // light or dark, before anything shows (see src/theme.js)
+      let to = 'auto';
+      try { to = localStorage.getItem('home-planner-theme') || to; } catch {}
+      document.documentElement.dataset.theme = to === 'dark' || (to === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+      window.homePlannerApp?.theme?.(to);
+    }
+  </script>
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>

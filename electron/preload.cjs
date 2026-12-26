@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld('homePlannerApp', {
   onChange: fn => ipcRenderer.on('folder-changed', (e, names) => fn(names)),
   newFolder: name => ipcRenderer.invoke('folder-new', name),
   readFrom: (dir, name) => ipcRenderer.sendSync('project-read', dir, name),
+  theme: to => ipcRenderer.send('theme', to),
   readBinFrom: (dir, name) => ipcRenderer.invoke('project-read-bin', dir, name),
 });

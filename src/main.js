@@ -12,6 +12,7 @@ import { createProjectTab } from './project-tab.js';
 import { createPhotoRenderer, exportGlb } from './render.js';
 import { createPlan } from './plan.js';
 import { elevationImage } from './elevation.js';
+import { isDark, onTheme } from './theme.js';
 import { createView3d } from './view3d.js';
 import { createCompare } from './compare.js';
 
@@ -193,6 +194,7 @@ const app = {
   lighting: 'even', // 3D light: 'even', 'sun' (daylight for sunMonth / sunHour) or 'evening'
   sunMonth: new Date().getMonth() + 1,
   sunHour: 14,
+  dark: isDark(),
   touch: matchMedia('(pointer: coarse)').matches, // is it being used with fingers? Kept up to date, as some computers have both
 };
 document.body.classList.toggle('touch', app.touch);
@@ -1129,7 +1131,7 @@ function roomPanel(room) {
     fold('Walls'),
     numField('Ceiling height', room.height, v => (room.height = v), { min: 150, max: 600 }),
     h('div', { class: 'lines' }, ws.map((w, i) => h('button', { onclick: () => app.select({ roomId: room.id, wall: i }) },
-      h('i', { style: `width:28px;height:28px;border-radius:4px;box-shadow:inset 0 0 0 1px #00000024;background:${room.walls[i].paint}` }), h('span', { class: 'grow' }, `Wall ${i + 1}`), h('span', {}, `${Math.round(w.len)} cm`)))),
+      h('i', { style: `width:28px;height:28px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--ring);background:${room.walls[i].paint}` }), h('span', { class: 'grow' }, `Wall ${i + 1}`), h('span', {}, `${Math.round(w.len)} cm`)))),
     room.walls.length > 1 && copyLookRow(room),
     h('button', { class: 'wide', style: 'margin-top:8px', onclick: () => showElevation(room, 0), title: 'Each wall drawn flat, with sockets and switches measured, to view and print' }, 'See the walls drawn flat'),
     fold('Look at this room'),
@@ -1144,10 +1146,11 @@ function roomPanel(room) {
 // ---- Furnish tab ----
 // A catalogue piece's picture. Each is drawn once, a few at a time so the list appears straight away.
 const pictures = new Map(), wanted = [];
+const pictureName = def => pictureKey(def) + (app.dark ? ' dark' : '');
 const pictured = it => ({ ...BY_TYPE[it.type], colour: it.colour, curved: it.curved ?? BY_TYPE[it.type].curved }); // a piece as it's been changed
 function pictureOf(def) {
   const img = h('img', { alt: '' });
-  if (pictures.has(pictureKey(def))) img.src = pictures.get(pictureKey(def));
+  if (pictures.has(pictureName(def))) img.src = pictures.get(pictureName(def));
   else {
     if (!wanted.length) setTimeout(drawPictures);
     wanted.push([img, def]);
@@ -1157,8 +1160,8 @@ function pictureOf(def) {
 function drawPictures() {
   for (const [img, def] of wanted.splice(0, 6)) {
     if (!img.isConnected) continue; // the panel's moved on
-    if (!pictures.has(pictureKey(def))) pictures.set(pictureKey(def), view.picture(def));
-    img.src = pictures.get(pictureKey(def));
+    if (!pictures.has(pictureName(def))) pictures.set(pictureName(def), view.picture(def));
+    img.src = pictures.get(pictureName(def));
   }
   if (wanted.length) setTimeout(drawPictures);
 }
@@ -1372,7 +1375,7 @@ function showElevation(room, i) {
           h('button', { onclick: () => printImages(room.walls.map((_, k) => elevationImage(room, k, rooms))), title: 'One wall per page' }, 'Print every wall'),
           h('button', { onclick: () => c.toBlob(b => download(`${room.name} wall ${i + 1}.png`, URL.createObjectURL(b))) }, 'Save image'),
           h('button', { onclick: () => dlg.close() }, 'Close'))),
-      h('img', { class: 'elev-img', src: c.toDataURL('image/png'), alt: `${room.name}, wall ${i + 1}` }));
+      h('img', { class: 'elev-img', src: (app.dark ? elevationImage(room, i, rooms, true) : c).toDataURL('image/png'), alt: `${room.name}, wall ${i + 1}` }));
   }
   render();
   if (!dlg.open) dlg.showModal();
@@ -1630,6 +1633,11 @@ const projectTab = createProjectTab(app, {
   otherProjects: () => projects.all().filter(p => p !== project), pickFile, importRooms,
   planOf: async p => { const s = await projects.planOf(p); if (!Array.isArray(s?.rooms)) throw new Error('no plan'); return upgrade(structuredClone(s)); },
 });
+onTheme(() => {
+  app.dark = isDark();
+  app.refresh();
+  renderPanel();
+});
 document.getElementById('viewoptions').onclick = () => {
   if (app.viewOpen) return closeView();
   if (app.tool !== 'select') app.setTool('select');
@@ -1676,13 +1684,13 @@ showSnap();
 // ---- the starting screen: for a home with nothing in it yet ----
 const START = [
   ['Draw a room', 'Mark two corners. Add the rest of your home a room at a time.',
-    '<path d="M70 38h110v84H70z" fill="#e5d6c7" stroke="#34383c" stroke-width="8"/><path d="M70 38h110v84" fill="none" stroke="#1b5bd0" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/><rect x="176" y="118" width="9" height="9" fill="#fff" stroke="#1b5bd0" stroke-width="2.500"/><rect x="65" y="33" width="9" height="9" fill="#fff" stroke="#1b5bd0" stroke-width="2.500"/><g font-size="11" font-weight="600" text-anchor="middle" fill="#fff"><rect x="107" y="30" width="36" height="16" rx="4" fill="#1b5bd0"/><text x="125" y="42">420</text></g>',
+    '<path d="M70 38h110v84H70z" fill="var(--art-floor)" stroke="var(--ink)" stroke-width="8"/><path d="M70 38h110v84" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/><rect x="176" y="118" width="9" height="9" fill="var(--raised)" stroke="var(--accent)" stroke-width="2.500"/><rect x="65" y="33" width="9" height="9" fill="var(--raised)" stroke="var(--accent)" stroke-width="2.500"/><g font-size="11" font-weight="600" text-anchor="middle" fill="var(--paper)"><rect x="107" y="30" width="36" height="16" rx="4" fill="var(--accent)"/><text x="125" y="42">420</text></g>',
     () => app.setTool('rect')],
   ['Trace a floor plan', 'Use a picture from an estate agent and draw over it.',
-    '<g opacity=".45" fill="none" stroke="#34383c" stroke-width="4"><path d="M52 30h146v100H52zM128 30v58M128 88h70M52 88h40"/></g><g font-size="10" fill="#7b838a" text-anchor="middle"><text x="90" y="62">Lounge</text><text x="163" y="62">Kitchen</text><text x="125" y="114">Bedroom</text></g><path d="M52 30h76v58H52z" fill="#1b5bd0" fill-opacity=".16" stroke="#1b5bd0" stroke-width="4"/>',
+    '<g opacity=".45" fill="none" stroke="var(--ink)" stroke-width="4"><path d="M52 30h146v100H52zM128 30v58M128 88h70M52 88h40"/></g><g font-size="10" fill="var(--muted)" text-anchor="middle"><text x="90" y="62">Lounge</text><text x="163" y="62">Kitchen</text><text x="125" y="114">Bedroom</text></g><path d="M52 30h76v58H52z" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="4"/>',
     () => goPage('trace')],
   ['Open an example', 'A furnished flat to look round and change.',
-    '<path d="M46 32h158v96H46z" fill="#e5d6c7" stroke="#34383c" stroke-width="7"/><path d="M140 32v96M140 78h64" stroke="#34383c" stroke-width="5"/><g fill="#fff" stroke="#5d646a" stroke-width="1.800"><rect x="60" y="56" width="22" height="50" rx="4" fill="#c2ccd6"/><rect x="66" y="60" width="15" height="21" rx="2"/><rect x="66" y="82" width="15" height="21" rx="2"/><rect x="98" y="66" width="18" height="30" rx="2"/><rect x="160" y="86" width="36" height="36" rx="3"/><rect x="164" y="89" width="13" height="8" rx="3"/><rect x="179" y="89" width="13" height="8" rx="3"/><circle cx="172" cy="56" r="11"/></g>',
+    '<path d="M46 32h158v96H46z" fill="var(--art-floor)" stroke="var(--ink)" stroke-width="7"/><path d="M140 32v96M140 78h64" stroke="var(--ink)" stroke-width="5"/><g fill="var(--raised)" stroke="var(--muted)" stroke-width="1.800"><rect x="60" y="56" width="22" height="50" rx="4" fill="var(--edge)"/><rect x="66" y="60" width="15" height="21" rx="2"/><rect x="66" y="82" width="15" height="21" rx="2"/><rect x="98" y="66" width="18" height="30" rx="2"/><rect x="160" y="86" width="36" height="36" rx="3"/><rect x="164" y="89" width="13" height="8" rx="3"/><rect x="179" y="89" width="13" height="8" rx="3"/><circle cx="172" cy="56" r="11"/></g>',
     () => {
       app.state = upgrade(exampleHome({ newRoom, newLevel, uid }));
       app.level = app.state.levels[0].id;

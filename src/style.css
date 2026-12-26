@@ -18,7 +18,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #fff; overflow: hidden; }
 hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--hair); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -125,6 +125,7 @@ main.only-plan #view-pane, main.only-3d #plan-pane { display: none; }
 #side { flex: none; width: 328px; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
 #tabs { flex: none; display: flex; padding: 0 12px; border-bottom: 1px solid var(--line); }
 #tabs button { flex: 1; height: 48px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 15px; font-weight: 600; }
+#sheet { display: none; }
 #tabs button:hover { color: var(--text); }
 #tabs button:focus-visible { outline-offset: -4px; }
 #tabs button[aria-pressed=true] { color: var(--text); box-shadow: inset 0 -3px 0 var(--text); }
@@ -369,16 +370,65 @@ dialog h3 { margin: 22px 0 8px; font-size: 16px; font-weight: 600; }
   .bottom-middle { width: calc(100% - 20px); flex-wrap: wrap; justify-content: center; }
   .bottom-middle button { padding: 0 11px; }
 }
+/* Phones, and tablets held upright: the plan or 3D view on top, the side panel along the bottom (see showSheet in main.js) */
 @media (max-width: 820px) {
-  body { height: auto; min-height: 100vh; overflow: auto; }
-  header { height: auto; flex-wrap: wrap; padding: 8px 12px; }
+  header { height: 52px; gap: 6px; padding: 0 8px 0 4px; }
+  #export { margin-left: 4px; }
   #work { flex-direction: column; }
-  #tools { flex-direction: row; width: auto; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
-  main { flex: none; grid-template-columns: 1fr; }
-  #plan-pane, #view-pane { height: 60vh; }
-  #start { min-height: 60vh; }
-  .start-choices { grid-template-columns: 1fr; }
-  #side { width: auto; border-left: 0; }
+  #tools { flex-direction: row; justify-content: space-around; width: auto; padding: 4px 6px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  #tools button { height: 50px; }
+  #work:has(main.only-3d) #tools { display: none; }
+  main { flex: 1; grid-template-columns: 1fr; }
+  main.split { grid-template-rows: 1fr 1fr; }
+  #start { justify-content: flex-start; padding: 24px 16px; }
+  #start h1 { margin-bottom: 20px; font-size: 24px; }
+  .start-choices { grid-template-columns: 1fr; width: 100%; max-width: 440px; gap: 12px; }
+  .start-choices button { display: grid; grid-template-columns: 112px 1fr; align-content: center; column-gap: 14px; padding: 0 14px 0 0; }
+  .start-choices svg { grid-row: 1 / 3; margin: 0; border: 0; }
+  .start-choices b { align-self: end; padding: 0; font-size: 16px; }
+  .start-choices span { padding: 0; }
+  #start .link { margin-top: 12px; }
+  #side { flex: none; width: auto; height: 42%; border-left: 0; border-top: 1px solid var(--line); }
+  #panel { padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .sheet-shut #side { height: auto; padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-shut #panel { display: none; }
+  #tabs #sheet { display: inline-flex; flex: none; width: 48px; color: var(--muted); }
+  .sheet-shut #sheet svg { rotate: 180deg; }
+  #toolbar { width: calc(100% - 20px); max-width: none; top: 10px; }
+  .photo-bar { gap: 6px 10px; }
+  body:has(#stick:not([hidden]), #photo:not([hidden])) #toasts { display: none; } /* (they'd cover the controls; they're back afterwards) */
+}
+@media (max-width: 600px) {
+  [data-view=split] { display: none; }
+  #savestatus:not(.failed) { display: none; }
+  #coords { display: none; }
+  #touchbar:not([hidden]) ~ .float { display: none; } /* (they share the bottom of the plan) */
+  #walk-hint { top: 64px; }
+  #touchbar { padding: 0 6px; }
+  #touchbar button { padding: 0 10px; }
+  #touchbar label { padding: 0 8px; }
+  #touchbar input { width: 64px; }
+  #toasts { left: 10px; right: 10px; transform: none; }
+  .toast { max-width: none; }
+  .bottom-middle { gap: 6px; flex-wrap: nowrap; }
+  .bottom-left { left: 10px; }
+  .bottom-right { right: 10px; }
+}
+
+/* Fingers rather than a mouse */
+html { touch-action: manipulation; }
+body { overscroll-behavior: none; }
+#plan, #view-pane canvas, #stick, #tools, header { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#touchbar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none; }
+#touchbar > * { pointer-events: auto; }
+#touchbar label { display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 8px; background: #fff; }
+#stick { position: absolute; z-index: 3; left: 24px; bottom: 76px; width: 112px; height: 112px; display: grid; place-items: center; border-radius: 50%; background: #1d202340; touch-action: none; }
+#stick i { width: 48px; height: 48px; border-radius: 50%; background: #fff; pointer-events: none; }
+@media (pointer: coarse) {
+  select, input[type=text], input[type=number], input[type=url], input[type=search], textarea { min-height: 42px; font-size: 16px; } /* (Safari zooms in on anything smaller) */
+  button, summary.button { min-height: 42px; }
+  .seg button, button.mini, button.link { min-height: 38px; }
+  input[type=checkbox] { width: 22px; height: 22px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .progress div { transition: width .2s ease-out; }

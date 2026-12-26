@@ -162,7 +162,7 @@ function lookAfter() {
     if (Date.now() - last < FORTNIGHT) return;
     localStorage.setItem(REMINDED, new Date().toISOString());
   } catch { return; }
-  notify('Your plan is saved in this browser only, and browsers sometimes clear old data. Save a copy now and then to be safe.', false, ['Save a copy…', () => document.getElementById('save').click()]);
+  notify('Your plan is kept in this browser only. Save a copy now and then, in case the browser clears it.', false, ['Save a copy…', () => document.getElementById('save').click()]);
 }
 
 // Another tab has taken over (see one-tab.js). Nothing here can be changed until it's taken back.
@@ -193,7 +193,14 @@ const app = {
   lighting: 'even', // 3D light: 'even', 'sun' (daylight for sunMonth / sunHour) or 'evening'
   sunMonth: new Date().getMonth() + 1,
   sunHour: 14,
+  touch: matchMedia('(pointer: coarse)').matches, // is it being used with fingers? Kept up to date, as some computers have both
 };
+document.body.classList.toggle('touch', app.touch);
+addEventListener('pointerdown', e => {
+  app.touch = e.pointerType !== 'mouse';
+  document.body.classList.toggle('touch', app.touch);
+}, true);
+const phone = matchMedia('(max-width: 820px)'), small = matchMedia('(max-width: 600px)'); // as in style.css
 app.level = app.state.levels[0].id;
 
 const levelsByHeight = () => [...app.state.levels].sort((a, b) => a.elevation - b.elevation);
@@ -234,6 +241,19 @@ function travel(from, to) {
   app.refresh();
   renderPanel();
 }
+// Back to how things were before a drag that was given up half way.
+app.revert = () => {
+  app.state = JSON.parse(last);
+  app.refresh();
+};
+// Dragging something that isn't selected moves the plan instead, on a touch screen: say so, once.
+app.onDragUnselected = () => {
+  try {
+    if (localStorage.getItem('home-planner-told-drag')) return;
+    localStorage.setItem('home-planner-told-drag', 'yes');
+  } catch { return; }
+  notify('To move something, tap it first, then drag it.');
+};
 const undo = () => travel(past, future);
 const redo = () => travel(future, past);
 
@@ -270,8 +290,14 @@ app.setFocus = id => {
   requestAnimationFrame(view.frame);
 };
 
+let panelWas = false; // on a phone the panel gets out of the way while walking
 app.onWalk = on => {
-  document.getElementById('walk-hint').hidden = !on;
+  if (on) panelWas = !document.body.classList.contains('sheet-shut');
+  if (phone.matches && panelWas) showSheet(!on);
+  const hint = document.getElementById('walk-hint');
+  hint.hidden = !on;
+  hint.querySelector('.by-mouse').hidden = app.touch;
+  hint.querySelector('.by-touch').hidden = !app.touch;
   document.getElementById('walk').textContent = on ? 'Stop walking' : 'Walk around';
 };
 
@@ -476,7 +502,7 @@ function deleteLevel(lv) {
 let roomTool = 'rect'; // how the Room tool draws: 'rect', or 'draw' for corner by corner
 app.setTool = tool => {
   if (tool !== 'select') compare.end(); // drawing needs the plan
-  if (tool !== 'select' && main.className === 'only-3d') setView('split');
+  if (tool !== 'select' && main.className === 'only-3d') setView(phone.matches ? 'plan' : 'split');
   if (tool !== 'scale') app.scaleLine = null;
   if (tool !== 'place') app.placing = null;
   const letGo = tool !== 'select' && !!app.picked; // what's added next is what's selected
@@ -725,7 +751,7 @@ function multiPanel() {
     list.length > 2 && fold('Space out evenly'),
     list.length > 2 && h('div', { class: 'row' }, btn('Across', { axis: 0, distribute: true }), btn('Down', { axis: 1, distribute: true })),
     h('h3', {}, ''), // end of the sections: the rest always shows
-    h('p', { class: 'note' }, 'Drag any of them to move them all. Arrow keys nudge. ', h('kbd', {}, keyName('⌘C')), ' / ', h('kbd', {}, keyName('⌘V')), ' copy and paste (also onto another floor), ', h('kbd', {}, keyName('⌘D')), ' duplicates, ', h('kbd', {}, keyName('⌫')), ' deletes.'),
+    app.touch ? h('p', { class: 'note' }, 'Drag any of them to move them all. Press and hold a piece to add it or take it out.') : h('p', { class: 'note' }, 'Drag any of them to move them all. Arrow keys nudge. ', h('kbd', {}, keyName('⌘C')), ' / ', h('kbd', {}, keyName('⌘V')), ' copy and paste (also onto another floor), ', h('kbd', {}, keyName('⌘D')), ' duplicates, ', h('kbd', {}, keyName('⌫')), ' deletes.'),
     h('div', { class: 'row' },
       h('button', { onclick: () => { copyItems(); pasteItems(); } }, 'Duplicate'),
       h('button', { class: 'danger', onclick: deleteSelection }, 'Delete')),
@@ -1492,6 +1518,20 @@ function renderLevels() {
 // ---- the side panel ----
 let keepTab = false; // what's selected is about to change, but stay on this tab
 const panelEl = document.getElementById('panel');
+// On a phone the side panel is along the bottom, and can be shut to give the plan more room. It opens when
+// something's selected, unless it was shut by hand.
+let shutByHand = false;
+const sheetBtn = document.getElementById('sheet');
+function showSheet(on) {
+  if (phone.matches && on === document.body.classList.contains('sheet-shut')) requestAnimationFrame(plan.reveal);
+  document.body.classList.toggle('sheet-shut', !on);
+  sheetBtn.setAttribute('aria-expanded', String(on));
+  sheetBtn.title = on ? 'Hide this panel' : 'Show this panel';
+  if (on) shutByHand = false;
+}
+sheetBtn.onclick = () => { const on = document.body.classList.contains('sheet-shut'); showSheet(on); shutByHand = !on; };
+document.getElementById('tabs').addEventListener('click', e => e.target.closest('[data-tab]') && showSheet(true));
+
 function renderPanel() {
   renderLevels();
   colourCount = 0;
@@ -1501,6 +1541,7 @@ function renderPanel() {
     if (app.viewOpen) closeView(true);
     app.tab = 'rooms';
   }
+  if (selKey !== panelEl.dataset.sel && (s || app.picked) && !shutByHand) showSheet(true);
   keepTab = false;
   app.checks = app.tab === 'project' && app.page === 'check' && !compare.on() ? projectTab.checks : null;
   const content = app.viewOpen ? viewPanel.panel()
@@ -1593,11 +1634,13 @@ document.getElementById('viewoptions').onclick = () => {
   if (app.viewOpen) return closeView();
   if (app.tool !== 'select') app.setTool('select');
   app.viewOpen = true;
+  showSheet(true);
   renderPanel();
 };
 document.getElementById('compare').onclick = () => {
   if (!app.state.rooms.length) return notify('Add a room first, then there’s something to compare.');
   closeView(true);
+  showSheet(true); // (it has the choices, and Done)
   compare.start();
 };
 
@@ -1632,7 +1675,7 @@ showSnap();
 
 // ---- the starting screen: for a home with nothing in it yet ----
 const START = [
-  ['Draw a room', 'Click two corners. Add the rest of your home a room at a time.',
+  ['Draw a room', 'Mark two corners. Add the rest of your home a room at a time.',
     '<path d="M70 38h110v84H70z" fill="#e5d6c7" stroke="#34383c" stroke-width="8"/><path d="M70 38h110v84" fill="none" stroke="#1b5bd0" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/><rect x="176" y="118" width="9" height="9" fill="#fff" stroke="#1b5bd0" stroke-width="2.500"/><rect x="65" y="33" width="9" height="9" fill="#fff" stroke="#1b5bd0" stroke-width="2.500"/><g font-size="11" font-weight="600" text-anchor="middle" fill="#fff"><rect x="107" y="30" width="36" height="16" rx="4" fill="#1b5bd0"/><text x="125" y="42">420</text></g>',
     () => app.setTool('rect')],
   ['Trace a floor plan', 'Use a picture from an estate agent and draw over it.',
@@ -1702,7 +1745,10 @@ const exportMenu = document.getElementById('export');
 exportMenu.querySelectorAll('[data-export]').forEach(b => (b.onclick = () => { exportMenu.open = false; EXPORTS[b.dataset.export](); }));
 // clicking anywhere else closes the header's drop-downs
 const photo = createPhotoRenderer(view, download);
-document.getElementById('render').onclick = () => photo.open();
+document.getElementById('render').onclick = () => {
+  if (phone.matches) showSheet(false); // more room for the picture
+  photo.open();
+};
 addEventListener('click', e => document.querySelectorAll('details.menu[open]').forEach(m => m.contains(e.target) || (m.open = false)));
 document.getElementById('savewhere').textContent = /Electron/.test(navigator.userAgent) ? 'in the app on this computer' : 'in this browser on this computer';
 document.getElementById('unfocus').onclick = () => app.setFocus(null);
@@ -1815,7 +1861,9 @@ if (projectNote) notify(projectNote, true);
 { const other = folder.folderInfo().other;
   if (other) notify(`These plans look like they're also open on ${other}. Edit on one Mac at a time so changes don't clash.`, true); }
 
-setView('split');
+setView(small.matches ? 'plan' : 'split');
+small.onchange = () => { if (small.matches && main.className === 'split') setView('plan'); }; // (there's no room for both)
+showSheet(app.state.rooms.length > 0);
 app.setTool('select');
 renderPanel();
 requestAnimationFrame(() => { plan.fit(); view.frame(); });

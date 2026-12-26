@@ -20,6 +20,18 @@ const HINTS = {
   scale: 'Click both ends of a wall you know the length of, on the picture.',
   traceMove: 'Drag the picture to move it. Press Esc when it’s in place.',
 };
+const TOUCH_HINTS = {
+  draw: 'Tap a corner of the room, or slide to the exact spot and lift.',
+  drawing: 'Tap the next corner. To close the room, tap the first one or press Finish.',
+  rect: 'Drag from one corner of the room to the opposite one.',
+  recting: 'Tap the opposite corner.',
+  door: 'Tap a wall to add a door.',
+  window: 'Tap a wall to add a window.',
+  measure: 'Drag from one point to another to measure between them.',
+  note: 'Tap where the note goes, or drag from the thing it’s about to add an arrow.',
+  scale: 'Drag along a wall you know the length of, on the picture.',
+  traceMove: 'Drag the picture to move it. Press Done when it’s in place.',
+};
 
 const round1 = v => Math.round(v * 10) / 10;
 const roundTo = (v, s) => Math.round(v / s) * s;
@@ -45,7 +57,9 @@ export function createPlan(canvas, app) {
   };
   let ghost = null; // the piece being placed from the Furnish tab, where the pointer would put it
   let reach = null; // snapping distance in cm while dragging in the 3D view, where the plan's zoom doesn't count
-  const tol = () => reach ?? 9 / view.s;
+  // (a phone shows a whole home at once, where 9 pixels could be half a metre)
+  const tol = () => reach ?? (app.touch ? Math.min(9 / view.s, 15) : 9 / view.s);
+  const near = () => (app.touch ? 20 : 9) / view.s; // how close counts as on a handle or a corner: fingers need more
   // Snapping (grid, walls, corners, other furniture, 45° steps) follows the Snap switch; holding
   // Shift while dragging does the opposite for that move.
   const snapping = () => app.snapOn !== shift;
@@ -90,15 +104,15 @@ export function createPlan(canvas, app) {
   }
 
   function hitTest(p) {
-    const t = tol(), room = selRoom(), it = selItem();
-    if (it && dist(p, rotateHandle(it)) < t) return { kind: 'rotate', room, it };
+    const t = (app.touch ? 13 : 9) / view.s, room = selRoom(), it = selItem();
+    if (it && dist(p, rotateHandle(it)) < near()) return { kind: 'rotate', room, it };
     const [sx, sy] = toScreen(p);
     for (const note of [...notes()].reverse()) {
-      if (note.to && app.sel?.noteId === note.id && dist(p, note.to) < t) return { kind: 'noteTip', note };
+      if (note.to && app.sel?.noteId === note.id && dist(p, note.to) < near()) return { kind: 'noteTip', note };
       const b = noteBox(note);
       if (sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1) return { kind: 'note', note };
     }
-    if (room && !it) for (const [i, q] of room.points.entries()) if (dist(p, q) < t) return { kind: 'vertex', room, i };
+    if (room && !it) for (const [i, q] of room.points.entries()) if (dist(p, q) < near()) return { kind: 'vertex', room, i };
     const level = app.levelRooms(), rooms = [...level].reverse();
     // a roof covers everything under it, so it's only picked up by its edge
     // (and something tiny, like a socket, by its symbol)
@@ -287,7 +301,7 @@ export function createPlan(canvas, app) {
   // Where the next corner goes while drawing: close / corner snap / 45° steps / grid length.
   function draftPoint(raw) {
     guide = null;
-    if (draft.length >= 3 && dist(raw, draft[0]) < tol()) return [...draft[0]]; // closing always snaps
+    if (draft.length >= 3 && dist(raw, draft[0]) < near()) return [...draft[0]]; // closing always snaps
     if (!snapping()) return raw.map(round1);
     const v = snapVertex(raw);
     if (v) return v;
@@ -334,8 +348,9 @@ export function createPlan(canvas, app) {
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-  canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId);
+  // The mouse presses, moves and lets go directly. A finger goes through the touch part below, which
+  // decides what it meant first.
+  function press(e) {
     const p = toWorld(e);
     shift = e.shiftKey;
     if (e.button !== 0) return (drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y });
@@ -410,16 +425,17 @@ export function createPlan(canvas, app) {
       app.select({ roomId: hit.room.id });
       drag = { ...start, ...hit, orig: hit.room.points.map(q => [...q]), origItems: hit.room.items.map(i => [i.x, i.y]) };
     }
-  });
+  }
 
-  canvas.addEventListener('dblclick', e => {
+  canvas.addEventListener('dblclick', e => app.touch || doublePress(e));
+  function doublePress(e) {
     if (app.tool !== 'select') return;
     const hit = hitTest(toWorld(e));
     if (hit?.kind === 'wall' && !app.wallsLocked) app.splitWall(hit.room, hit.i, hit.u);
     else if (hit?.kind === 'room') app.setFocus(hit.room.id);
-  });
+  }
 
-  canvas.addEventListener('pointermove', e => {
+  function move(e) {
     const p = (mouse = toWorld(e));
     shift = e.shiftKey;
     cursor = cursorPoint(p);
@@ -496,9 +512,9 @@ export function createPlan(canvas, app) {
       drag.op.offset = Math.round(clamp(u, 0, Math.max(0, w.len - drag.op.width)));
     }
     app.refresh();
-  });
+  }
 
-  canvas.addEventListener('pointerup', () => {
+  function release() {
     guides = [];
     if (drag?.kind === 'newNote') { // a drag: the arrow points where it started
       const { p0, p1, moved } = drag;
@@ -518,7 +534,145 @@ export function createPlan(canvas, app) {
       app.commit();
     }
     drag = null;
+  }
+  // Something else took over (a second finger, or the system): put back whatever was being moved.
+  function abandon() {
+    const undo = drag?.moved && !['pan', 'marquee', 'newNote'].includes(drag.kind);
+    drag = null;
+    guides = [];
+    ghost = null;
+    if (undo) app.revert();
+    draw();
+  }
+
+  // ---- touch: one finger pans, unless it starts on what's selected; two fingers zoom ----
+  // Tools that put something down wait for the finger to lift, so it can slide to the exact spot and a
+  // pinch doesn't leave anything behind.
+  const LINES = { rect: () => !!rectStart, measure: () => !!measure && !measure.b, scale: () => !!app.scaleLine && !app.scaleLine.b }; // drawn end to end: is the first end down?
+  const touches = new Map(); // pointer id: [x, y] on the page
+  let finger = null, pinch = null, lastTap = null;
+
+  // Is what's under the finger already selected (or a handle, which only shows on what is)?
+  function held(hit) {
+    const s = app.sel;
+    if (!hit) return false;
+    if (hit.kind === 'item') return s?.itemId === hit.it.id || !!app.picked?.has(hit.it.id);
+    if (hit.kind === 'note') return s?.noteId === hit.note.id;
+    if (hit.kind === 'opening') return s?.opId === hit.op.id;
+    if (hit.kind === 'wall') return s?.roomId === hit.room.id && s.wall === hit.i && !s.opId;
+    if (hit.kind === 'room') return s?.roomId === hit.room.id && s.wall == null && s.vertex == null && !s.itemId;
+    return true;
+  }
+  function touchDown(e) {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size > 1) return startPinch();
+    if (pinch) return;
+    shift = false;
+    const hit = app.tool === 'select' ? hitTest(toWorld(e)) : null;
+    finger = { down: e, moved: false, hit };
+    if (app.tool === 'traceMove' || app.tool === 'note' || held(hit)) return press(e);
+    if (app.tool !== 'select') return move(e); // show where it would go
+    if (hit?.kind === 'item') { // press and hold: add it to, or take it out of, what's selected
+      const f = finger;
+      f.timer = setTimeout(() => { f.held = true; app.togglePick(hit.room, hit.it); }, 500);
+    }
+  }
+  function touchMove(e) {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch) return movePinch();
+    const f = finger, far = f && Math.hypot(e.clientX - f.down.clientX, e.clientY - f.down.clientY);
+    if (!f || f.held || (!f.moved && far < 8)) return;
+    if (!f.moved) {
+      f.moved = true;
+      clearTimeout(f.timer);
+      if (app.tool === 'select' && !drag) {
+        drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+        if (f.hit?.kind === 'item') app.onDragUnselected();
+      }
+    }
+    if (!f.began && far > 24 && LINES[app.tool] && !LINES[app.tool]()) { // dragging from one end to the other
+      f.began = true;
+      press(f.down);
+    }
+    move(e);
+  }
+  function touchUp(e) {
+    if (!touches.delete(e.pointerId)) return;
+    if (pinch) { if (!touches.size) pinch = null; return; } // (the last finger of a pinch does nothing)
+    const f = finger;
+    finger = null;
+    if (!f) return;
+    clearTimeout(f.timer);
+    if (f.held) return (drag = null);
+    if (app.tool !== 'select' && !drag) { // put it down here
+      const at = f.moved && (f.began || !LINES[app.tool] || LINES[app.tool]()) ? e : f.down;
+      press(at);
+      if (app.tool === 'draw') { cursor = null; draw(); } // (nothing's pointing at the next corner yet)
+      return;
+    }
+    if (!f.moved && app.tool === 'select' && !drag) press(f.down);
+    release();
+    if (f.moved) return;
+    const twice = lastTap && e.timeStamp - lastTap.at < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    lastTap = twice ? null : { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (twice) doublePress(e);
+  }
+  function startPinch() {
+    if (finger) {
+      clearTimeout(finger.timer);
+      if (finger.began) { rectStart = null; measure = null; app.scaleLine = null; }
+      finger = null;
+      cursor = rectStart;
+      abandon();
+    }
+    const [a, b] = [...touches.values()], r = canvas.getBoundingClientRect(), mid = [(a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top];
+    pinch = { d: Math.max(dist(a, b), 1), s: view.s, x: mid[0] / view.s + view.x, y: mid[1] / view.s + view.y }; // x, y: the spot on the plan between the fingers
+  }
+  function movePinch() {
+    if (touches.size < 2) return;
+    const [a, b] = [...touches.values()], r = canvas.getBoundingClientRect();
+    view.s = clamp((pinch.s * dist(a, b)) / pinch.d, 0.05, 20);
+    view.x = pinch.x - ((a[0] + b[0]) / 2 - r.left) / view.s;
+    view.y = pinch.y - ((a[1] + b[1]) / 2 - r.top) / view.s;
+    draw();
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    e.pointerType === 'mouse' ? press(e) : touchDown(e);
   });
+  canvas.addEventListener('pointermove', e => (e.pointerType === 'mouse' ? move(e) : touchMove(e)));
+  canvas.addEventListener('pointerup', e => (e.pointerType === 'mouse' ? release() : touchUp(e)));
+  canvas.addEventListener('pointercancel', e => {
+    touches.delete(e.pointerId);
+    if (!touches.size) pinch = null;
+    clearTimeout(finger?.timer);
+    finger = null;
+    abandon();
+  });
+
+  // What the keyboard does while drawing, as buttons (see #touchbar in index.html).
+  const bar = document.getElementById('touchbar'), part = name => bar.querySelector(`[data-bar=${name}]`), lastWall = part('length').querySelector('input');
+  part('undo').onclick = () => { draft.pop(); cursor = null; draw(); };
+  part('finish').onclick = () => { finishDraft(); draw(); };
+  part('stop').onclick = () => app.setTool('select');
+  lastWall.onchange = () => { // make the last wall drawn this long
+    const [a, b] = draft.slice(-2), len = +lastWall.value, l = b && dist(a, b);
+    if (len > 0 && l) draft[draft.length - 1] = add(a, [(b[0] - a[0]) / l, (b[1] - a[1]) / l], len).map(round1);
+    cursor = null;
+    draw();
+  };
+  function showBar() {
+    bar.hidden = !app.touch || app.tool === 'select';
+    if (bar.hidden) return;
+    const n = app.tool === 'draw' ? draft.length : 0;
+    part('length').hidden = n < 2;
+    part('undo').hidden = n < 1;
+    part('finish').hidden = n < 3;
+    part('stop').textContent = app.tool === 'traceMove' || app.tool === 'measure' ? 'Done' : 'Cancel';
+    if (n > 1 && document.activeElement !== lastWall) lastWall.value = Math.round(dist(...draft.slice(-2)));
+  }
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -585,11 +739,29 @@ export function createPlan(canvas, app) {
   function fit() {
     const pts = app.levelRooms().flatMap(roomOuter);
     const W = canvas.clientWidth, H = canvas.clientHeight;
+    if (!pts.length && app.touch && W && W < 600) { // nothing drawn yet, on a phone: enough space across for a big room
+      view = { x: -100, y: -100, s: W / 900 };
+      return draw();
+    }
     if (!pts.length || !W) return;
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const top = 16, bottom = 56; // clear of the floor buttons
     view.s = clamp(Math.min(W / (x1 - x0 + 100), (H - top - bottom) / (y1 - y0 + 100)), 0.05, 20);
+    view.x = (x0 + x1) / 2 - W / 2 / view.s;
+    view.y = (y0 + y1) / 2 - (H + top - bottom) / 2 / view.s;
+    draw();
+  }
+
+  // Bring what's selected back into sight if it's gone off the edge (the panel on a phone takes half the screen).
+  function reveal() {
+    draw(); // (the pane may have just changed size)
+    const it = selItem(), room = selRoom(), pts = it ? itemCorners(it) : room ? roomOuter(room) : [];
+    const W = canvas.clientWidth, H = canvas.clientHeight, top = 24, bottom = 64, side = 24;
+    if (!W || !pts.length || pts.map(toScreen).every(([x, y]) => x >= 0 && x <= W && y >= 0 && y <= H - bottom)) return;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    view.s = clamp(Math.min(view.s, (W - 2 * side) / (x1 - x0), (H - top - bottom) / (y1 - y0)), 0.05, 20);
     view.x = (x0 + x1) / 2 - W / 2 / view.s;
     view.y = (y0 + y1) / 2 - (H + top - bottom) / 2 / view.s;
     draw();
@@ -1092,16 +1264,16 @@ export function createPlan(canvas, app) {
     ctx.fillStyle = ACCENT;
     ctx.lineWidth = 2;
 
-    if (app.tool === 'draw' && cursor) {
-      const pts = draft.length ? [...draft, cursor] : [cursor];
+    if (app.tool === 'draw' && (cursor || draft.length)) {
+      const pts = cursor ? [...draft, cursor] : draft;
       ctx.beginPath(); path(pts, false); ctx.stroke();
       for (const p of pts) { const [x, y] = toScreen(p); ctx.fillRect(x - 3, y - 3, 6, 6); }
-      if (draft.length) {
+      if (cursor && draft.length) {
         const last = draft.at(-1), ang = Math.round(norm360(deg(Math.atan2(last[1] - cursor[1], cursor[0] - last[0]))));
         const text = typed ? `${typed}…` : `${Math.round(dist(last, cursor))} · ${ang}°`;
         label(text, add(add(last, [(cursor[0] - last[0]) / 2, (cursor[1] - last[1]) / 2]), [0, -14 / view.s]), 0, ACCENT);
       }
-      if (guide) {
+      if (cursor && guide) {
         ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
         ctx.beginPath(); path([guide, cursor], false); ctx.stroke();
         ctx.setLineDash([]);
@@ -1210,7 +1382,8 @@ export function createPlan(canvas, app) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     paint(W, H);
-    const hint = app.tool === 'place' ? `Click the plan to place: ${app.placing.label}` : HINTS[app.tool === 'draw' && draft.length ? 'drawing' : app.tool === 'rect' && rectStart ? 'recting' : app.tool];
+    showBar();
+    const hint = app.tool === 'place' ? `${app.touch ? 'Tap' : 'Click'} the plan to place: ${app.placing.label}` : (app.touch ? TOUCH_HINTS : HINTS)[app.tool === 'draw' && draft.length ? 'drawing' : app.tool === 'rect' && rectStart ? 'recting' : app.tool];
     status.hidden = coords.hidden = !hint;
     if (hint && status.textContent !== hint) status.textContent = hint;
     coords.textContent = `${Math.round(mouse[0])}, ${Math.round(mouse[1])} cm`;
@@ -1306,5 +1479,5 @@ export function createPlan(canvas, app) {
     draw();
   }
 
-  return { draw, fit, fitTrace, key, cancel, exportImage, settle: it => settle(it, [it.x, it.y]) };
+  return { draw, fit, reveal, fitTrace, key, cancel, exportImage, settle: it => settle(it, [it.x, it.y]) };
 }

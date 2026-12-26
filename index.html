@@ -90,6 +90,12 @@
           </div>
           <div id="status" role="status" hidden></div>
         </div>
+        <div id="touchbar" hidden>
+          <label data-bar="length">Last wall <input type="number" inputmode="decimal" min="1" enterkeyhint="done" aria-label="Length of the last wall in centimetres"></label>
+          <button data-bar="undo" aria-label="Take back the last corner">Back</button>
+          <button data-bar="finish">Finish</button>
+          <button data-bar="stop">Cancel</button>
+        </div>
         <div id="levels" class="float bottom-left"></div>
         <div class="float bottom-right">
           <span id="coords" hidden></span>
@@ -130,7 +136,8 @@
             <button id="photo-close">Close</button>
           </div>
         </div>
-        <div id="walk-hint" hidden>Click to look around. <b>W A S D</b> or arrow keys walk, Shift goes faster, <b>R</b> makes a photo, <b>Esc</b> stops.</div>
+        <div id="stick" aria-label="Walk" hidden><i></i></div>
+        <div id="walk-hint" hidden><span class="by-mouse">Click to look around. <b>W A S D</b> or arrow keys walk, Shift goes faster, <b>R</b> makes a photo, <b>Esc</b> stops.</span><span class="by-touch" hidden>Drag to look around. Push the circle to walk.</span></div>
       </section>
       <section id="start" aria-label="Start your plan" hidden></section>
     </main>
@@ -139,6 +146,7 @@
         <button data-tab="rooms">Rooms</button>
         <button data-tab="furnish">Furnish</button>
         <button data-tab="project">Project</button>
+        <button id="sheet" aria-label="Side panel" aria-controls="panel"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>
       </nav>
       <div id="panel"></div>
     </aside>

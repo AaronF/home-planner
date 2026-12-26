@@ -186,7 +186,7 @@ function drawHello(t) {
 
 export function createView3d(container, app) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); // (a phone's 3 is a lot more work, for no difference you'd see)
   renderer.shadowMap.enabled = true; // the Daylight sun and Evening lamps
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // nothing moves, so shadows are redrawn only when the house is (applyLighting)
@@ -762,7 +762,9 @@ export function createView3d(container, app) {
     // clear the roof's ridge when it's showing
     const roofs = app.showRoof ? rooms.flatMap(r => r.items).filter(i => BY_TYPE[i.type]?.roof) : [];
     const lift = Math.max(0, ...roofs.map(i => (i.elev + i.h) * M));
-    camera.position.set(controls.target.x + size * 0.8, y + lift + size * 1.3 + 2, controls.target.z + size * 1.4);
+    // further back where it's narrow, so a phone shows all of it
+    const wide = (container.clientWidth || innerWidth) / (container.clientHeight || innerHeight), back = app.touch ? clamp(0.85 / wide, 1, 2) : 1;
+    camera.position.set(controls.target.x + size * 0.8 * back, y + lift + (size * 1.3 + 2) * back, controls.target.z + size * 1.4 * back);
     controls.update();
   }
 
@@ -806,7 +808,7 @@ export function createView3d(container, app) {
       camera.updateProjectionMatrix();
       clock.getDelta();
     } else {
-      walker.unlock();
+      if (walker.isLocked) walker.unlock(); // (phones have no pointer lock to let go of)
       camera.position.copy(walk.pos);
       controls.target.copy(walk.target);
       camera.fov = 50;
@@ -816,8 +818,31 @@ export function createView3d(container, app) {
       keys.clear();
     }
     app.walking = on;
+    look = null;
+    push = [0, 0];
+    knob.style.translate = '';
+    stick.hidden = !on || !app.touch;
     app.onWalk(on);
     dirty = true;
+  }
+
+  // On a touch screen: drag the view to look round, and push the circle to walk.
+  const stick = document.getElementById('stick'), knob = stick.firstElementChild;
+  let push = [0, 0], look = null; // how far the circle's pushed (each -1 to 1); the finger that's looking round: { id, x, y }
+  const pushTo = e => {
+    const r = stick.getBoundingClientRect(), R = r.width / 2, x = e.clientX - r.left - R, y = e.clientY - r.top - R, k = Math.min(1, R / Math.max(Math.hypot(x, y), 1));
+    push = [(x * k) / R, (y * k) / R];
+    knob.style.translate = `${x * k * 0.6}px ${y * k * 0.6}px`;
+  };
+  stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); pushTo(e); };
+  stick.onpointermove = e => { if (stick.hasPointerCapture(e.pointerId)) pushTo(e); };
+  stick.onlostpointercapture = () => { push = [0, 0]; knob.style.translate = ''; };
+  function lookRound(e) {
+    const turn = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
+    turn.y += (e.clientX - look.x) * 0.005;
+    turn.x = clamp(turn.x + (e.clientY - look.y) * 0.005, -1.4, 1.4);
+    camera.quaternion.setFromEuler(turn);
+    Object.assign(look, { x: e.clientX, y: e.clientY });
   }
 
   // Would stepping from p to q (plan cm) walk into a wall? Doors let you through, but not sideways
@@ -838,11 +863,12 @@ export function createView3d(container, app) {
 
   function stepWalk() {
     const dt = Math.min(clock.getDelta(), 0.1);
-    if (!walker.isLocked) return;
-    const k = c => keys.has(c);
-    const fwd = (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), side = (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft'));
+    const k = c => keys.has(c), pushed = push[0] || push[1];
+    if (!walker.isLocked && !pushed) return;
+    const fwd = pushed ? -push[1] : (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown'));
+    const side = pushed ? push[0] : (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft'));
     if (!fwd && !side) return;
-    const dist = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1.4) * dt / Math.hypot(fwd, side);
+    const dist = pushed ? 2 * dt : (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1.4) * dt / Math.hypot(fwd, side);
     const from = camera.position.clone();
     walker.moveForward(fwd * dist);
     walker.moveRight(side * dist);
@@ -855,7 +881,17 @@ export function createView3d(container, app) {
 
   // click (not drag) selects whatever wall / floor / window is under the pointer
   const ray = new THREE.Raycaster(), down = new THREE.Vector2(), canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', e => down.set(e.clientX, e.clientY));
+  const fingers = new Set();
+  let several = false, lastTap = null; // several: more than one finger's been down, so it's not a tap
+  canvas.addEventListener('pointerdown', e => {
+    down.set(e.clientX, e.clientY);
+    fingers.add(e.pointerId);
+    several = fingers.size > 1 || (several && fingers.size > 0);
+    if (walk && e.pointerType !== 'mouse' && !look) {
+      look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+    }
+  });
   function aim(e) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
@@ -878,19 +914,22 @@ export function createView3d(container, app) {
   const chosen = id => !!id && (app.sel?.itemId === id || !!app.picked?.has(id));
   const onPlane = e => { aim(e); return ray.ray.intersectPlane(move.plane, new THREE.Vector3()); };
   container.addEventListener('pointerdown', e => { // (before the orbit controls see it)
+    if (move && e.pointerId !== move.id) return e.stopPropagation(); // another finger, while one's moving something
     if (e.target !== canvas || e.button !== 0 || walk || cells) return;
     const hit = hitAt(e), id = hit?.object.userData.itemId;
     if (!chosen(id)) return;
     controls.enabled = false;
     canvas.setPointerCapture(e.pointerId);
-    move = { drag: app.moving(id), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y), from: hit.point, sx: e.clientX, sy: e.clientY, moved: false };
+    move = { id: e.pointerId, drag: app.moving(id), plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y), from: hit.point, sx: e.clientX, sy: e.clientY, moved: false };
   }, true);
   canvas.addEventListener('pointermove', e => {
+    if (look?.id === e.pointerId) return lookRound(e);
+    if (move && e.pointerId !== move.id) return;
     if (!move) {
       if (!e.buttons && !walk && !cells) canvas.style.cursor = (app.sel?.itemId || app.picked) && chosen(hitAt(e)?.object.userData.itemId) ? 'move' : '';
       return;
     }
-    if (!move.moved && Math.hypot(e.clientX - move.sx, e.clientY - move.sy) <= 4) return;
+    if (!move.moved && Math.hypot(e.clientX - move.sx, e.clientY - move.sy) <= (app.touch ? 10 : 4)) return;
     const p = onPlane(e);
     if (!p || p.distanceTo(camera.position) > 60) return; // pointing at the horizon
     move.moved = true;
@@ -904,17 +943,33 @@ export function createView3d(container, app) {
     if (m.moved) m.drag.end();
     return m.moved;
   };
-  canvas.addEventListener('pointercancel', endMove);
-  canvas.addEventListener('pointerup', e => {
-    if (endMove() || cells) return;
-    if (walk) return walker.isLocked || walker.lock();
-    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) app.select(pick(e));
+  canvas.addEventListener('pointercancel', e => {
+    fingers.delete(e.pointerId);
+    several = fingers.size > 0;
+    if (look?.id === e.pointerId) look = null;
+    endMove();
   });
-  canvas.addEventListener('dblclick', e => {
+  canvas.addEventListener('pointerup', e => {
+    const one = !several, touch = e.pointerType !== 'mouse';
+    fingers.delete(e.pointerId);
+    if (!fingers.size) several = false;
+    if (look?.id === e.pointerId) look = null;
+    if (move && e.pointerId !== move.id) return;
+    if (endMove() || cells) return;
+    if (walk) return touch || walker.isLocked || walker.lock();
+    if (!one || Math.hypot(e.clientX - down.x, e.clientY - down.y) > (touch ? 10 : 4)) return;
+    app.select(pick(e));
+    if (!touch) return;
+    const twice = lastTap && e.timeStamp - lastTap.at < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    lastTap = twice ? null : { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (twice) focusOn(e);
+  });
+  canvas.addEventListener('dblclick', e => app.touch || focusOn(e));
+  function focusOn(e) {
     if (walk || cells) return;
     const sel = pick(e);
     if (sel) app.setFocus(sel.roomId);
-  });
+  }
 
   const main = createStage(Object.create(app, { indoors: { get: () => !!walk } })); // the 3D view itself
   function buildMain() {

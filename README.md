@@ -3,7 +3,7 @@
 Plan and decorate your home in 2D and 3D, on a Mac or in the browser. Draw rooms or trace a floor plan, try out
 colours and furniture, then walk round and see how it looks at any time of day.
 
-**[Open it in your browser](https://homeplanner.aaronfisher.net)**, best on a computer, or [install the Mac app](#install-the-mac-app).
+**[Open it in your browser](https://homeplanner.aaronfisher.net)**, on a computer, tablet or phone, or [install the Mac app](#install-the-mac-app).
 
 ![A furnished flat shown as a floor plan and in 3D](docs/app.jpg)
 

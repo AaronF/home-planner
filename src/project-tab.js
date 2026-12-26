@@ -374,7 +374,19 @@ export function createProjectTab(app, kit) {
     ];
   }
   const keys = (...rows) => h('div', { class: 'lines' }, rows.map(([k, what]) => h('div', { class: 'sun-row' }, h('b', { class: 'note' }, keyName(k).split(' ').map((x, i) => [i ? ' ' : '', h('kbd', {}, x)])), h('span', {}, what))));
-  const helpPage = () => [
+  const touchHelp = () => [
+    h('h3', {}, 'Getting round'),
+    h('p', {}, 'Drag with one finger to move the plan or turn the 3D view. Pinch to zoom. Double-tap a room to see just that one in 3D.'),
+    h('p', {}, 'In Walk around, drag to look and push the circle to walk.'),
+    h('h3', {}, 'Drawing'),
+    h('p', {}, 'Drag from one corner of a room to the opposite one. Rooms snap to each other’s corners, so draw them one at a time and join them up. Then select a wall to type its exact length.'),
+    h('p', {}, 'For doors, windows and furniture, slide to the exact spot before you lift your finger. Double-tap a wall to add a corner.'),
+    h('h3', {}, 'Moving things'),
+    h('p', {}, 'Tap something to select it, then drag it. The round handle turns a piece. Furniture goes flush against walls it’s near, unless you turn snapping off in the Snap menu.'),
+    h('p', {}, 'Press and hold furniture on the plan to select several pieces.'),
+    h('p', { class: 'note' }, 'All sizes are in centimetres.'),
+  ];
+  const helpPage = () => app.touch ? touchHelp() : [
     h('h3', {}, 'Drawing'),
     h('p', {}, 'Rooms snap to each other’s corners, so draw them one at a time and join them up. While drawing, type a length and press Enter to fix a wall exactly. Adding an angle, like 300<30, works too.'),
     h('p', {}, 'Double-click a wall to add a corner.'),

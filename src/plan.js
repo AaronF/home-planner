@@ -1,4 +1,4 @@
-import { area, bayOutline, clamp, interiorPoint, dist, inItem, itemAxes, itemCorners, itemExtent, labelSpot, linkWalls, pointInPolygon, resolveOpening, roomOuter, shorten, thicknessAt, wallInfo, wallQuads } from './geom.js';
+import { area, bayOutline, clamp, interiorPoint, dist, inItem, itemAxes, itemCorners, itemExtent, labelSpot, linkWalls, pointInPolygon, railGap, resolveOpening, roomOuter, shorten, thicknessAt, wallInfo, wallQuads, wallRails } from './geom.js';
 import { stand } from './stacking.js';
 import { BY_TYPE, ELECTRICS, bifoldPanels } from './furniture.js';
 import { deep, drawSymbol, paler } from './symbols.js';
@@ -165,13 +165,19 @@ export function createPlan(canvas, app) {
 
   const rotateHandle = it => add([it.x, it.y], itemAxes(it).ay, it.d / 2 + 22 / view.s);
 
-  // How far the item's face is from wall w's face at rotation rot (negative: poking into the wall),
+  // How far the item's face is from wall w's face at rotation rot (negative: poking into the wall), or from
+  // the face of its rail if that's in the way (sockets and wall lights go on the wall itself),
   // or null if the item isn't alongside that wall on the room's side.
   function wallGap(it, c, w, rot) {
     const rx = c[0] - w.a[0], ry = c[1] - w.a[1], u = rx * w.d[0] + ry * w.d[1], s = rx * w.n[0] + ry * w.n[1];
-    return u < 0 || u > w.len || s < 0 ? null : s - itemExtent({ ...it, rot }, w.n);
+    if (u < 0 || u > w.len || s < 0) return null;
+    const at = { ...it, x: c[0], y: c[1], rot };
+    return s - itemExtent(at, w.n) - (BY_TYPE[it.type]?.wall ? 0 : railGap(at, w, w.rail));
   }
-  const levelWalls = () => app.levelRooms().flatMap(r => wallInfo(r.points));
+  const levelWalls = () => {
+    const rooms = app.levelRooms(), links = linkWalls(rooms);
+    return rooms.flatMap((r, ri) => { const rails = wallRails(r, links[ri]); return wallInfo(r.points).map((w, i) => ({ ...w, rail: rails[i] })); });
+  };
 
   // Is the item turned at an angle to this wall (not square to it)? Angled pieces are left where
   // they're put, and get a warning if they go into the wall, rather than being moved or turned.
@@ -256,6 +262,11 @@ export function createPlan(canvas, app) {
     if (snapping() && !isRoof(it)) c = settle(it, alignToItems(it, c));
     [it.x, it.y] = c;
   }
+  // The same, standing it on what it's over. If that changes its height it may meet a rail, or clear one.
+  function moveAndStand(it, c) {
+    moveItem(it, c);
+    if (stand(it, app.levelRooms())) moveItem(it, c);
+  }
   // The piece chosen in the Furnish tab, as it'd be if placed at p: flush to walls it's near, or on the
   // nearest wall if that's where it goes (sockets and switches). room: null if it's outside every room.
   function placedAt(p) {
@@ -272,7 +283,8 @@ export function createPlan(canvas, app) {
       [it.x, it.y] = add(best.q, best.w.n, it.d / 2).map(round1);
       it.rot = norm360(Math.round(deg(Math.atan2(-best.w.n[0], best.w.n[1]))));
     } else if (!def.wall) {
-      moveItem(it, p);
+      if (def.ceiling && room) it.elev = room.height - it.h;
+      moveAndStand(it, p);
       room = rooms.find(r => pointInPolygon([it.x, it.y], r.points));
     }
     return { it, room: room || null };
@@ -302,10 +314,7 @@ export function createPlan(canvas, app) {
         shift = shiftKey;
         reach = 10;
         if (items.length > 1) moveGroup(g, dx, dy);
-        else {
-          moveItem(items[0].it, add(g.orig[0], [dx, dy]));
-          stand(items[0].it, app.levelRooms());
-        }
+        else moveAndStand(items[0].it, add(g.orig[0], [dx, dy]));
         reach = null;
         app.refresh();
       },
@@ -495,8 +504,7 @@ export function createPlan(canvas, app) {
     }
     const { room } = drag;
     if (drag.kind === 'item') {
-      moveItem(drag.it, [p[0] + drag.off[0], p[1] + drag.off[1]]);
-      stand(drag.it, app.levelRooms());
+      moveAndStand(drag.it, [p[0] + drag.off[0], p[1] + drag.off[1]]);
     } else if (drag.kind === 'rotate') {
       const a = deg(Math.atan2(p[1] - drag.it.y, p[0] - drag.it.x)) - 90;
       drag.it.rot = norm360(!snapping() ? Math.round(a) : roundTo(a, 15));

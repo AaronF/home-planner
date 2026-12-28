@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ProceduralEquirectTexture } from 'three-gpu-pathtracer';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { area, bayOutline, clamp, interiorPoint, itemCorners, solarTime, summerTime, sunPosition, linkWalls, outerPoints, thicknessAt, pointInPolygon, railSegments, resolveOpening, wallCells, wallInfo } from './geom.js';
+import { RAIL_D, RAIL_H, area, bayOutline, clamp, interiorPoint, itemCorners, solarTime, summerTime, sunPosition, linkWalls, outerPoints, thicknessAt, pointInPolygon, railSegments, resolveOpening, wallCells, wallInfo } from './geom.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BY_TYPE, TILTS, bifoldPanels, parts, pictureKey, shadeHeight } from './furniture.js';
 import { solid } from './solids.js';
@@ -13,7 +13,7 @@ import { itemsInWalls, polygonsOverlap } from './checks.js';
 import { loadModel, modelIfReady } from './models.js';
 
 const M = 0.01; // cm -> metres
-const RAIL_H = 7, RAIL_D = 2, SKIRT_D = 1.5;
+const SKIRT_D = 1.5;
 const EYE = 160, BUF = 20; // walk-through: eye height, and how close you can get to a wall (cm)
 
 // Textures from textures.js, repeating at their real size (UVs here are in metres: floors from their

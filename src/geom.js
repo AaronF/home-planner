@@ -156,6 +156,24 @@ export function railSegments(len, h, openings, v0, v1) {
   return segs;
 }
 
+// The rail along a wall's dado line (or picture rail, higher up): how tall it is and how far it sticks out.
+export const RAIL_H = 7, RAIL_D = 2;
+// Where a room's walls have one: per wall, its stretches between the doors and windows and its height, or null.
+// links: the room's walls from linkWalls, for openings placed from the other side.
+export const wallRails = (room, links) => wallInfo(room.points).map((w, i) => {
+  const { dado } = room.walls[i];
+  if (!dado?.on || dado.noRail) return null;
+  const v0 = dado.height - RAIL_H / 2, v1 = dado.height + RAIL_H / 2;
+  return { v0, v1, segs: railSegments(w.len, room.height, links[i].openings, v0, v1) };
+});
+// How far a rail on wall w holds this piece off it: its depth if they'd overlap, or 0.
+export function railGap(it, w, rail) {
+  const lo = it.elev || 0;
+  if (!rail || lo >= rail.v1 || lo + it.h <= rail.v0) return 0;
+  const u = (it.x - w.a[0]) * w.d[0] + (it.y - w.a[1]) * w.d[1], ext = itemExtent(it, w.d) - 0.1; // (just touching the end is fine)
+  return rail.segs.some(([u0, u1]) => u + ext > u0 && u - ext < u1) ? RAIL_D : 0;
+}
+
 // Furniture footprint. rot is in degrees, clockwise on the plan; local +y is the item's front.
 export function itemAxes(it) {
   const r = (it.rot * Math.PI) / 180, c = Math.cos(r), s = Math.sin(r);

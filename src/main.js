@@ -597,7 +597,7 @@ app.addItem = (room, def, at) => {
   }
   if (!def.roof && !at) [it.x, it.y] = plan.settle(it); // don't start out through a wall
   room.items.push(it);
-  stand(it, app.levelRooms());
+  if (stand(it, app.levelRooms()) && !def.roof && !at) [it.x, it.y] = plan.settle(it); // (higher up, it may meet a rail or clear one)
   if (app.tool === 'place') app.setTool('select');
   app.picked = null;
   app.sel = { roomId: room.id, itemId: it.id };

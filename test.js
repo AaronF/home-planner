@@ -5,7 +5,7 @@ import { electricChecks, wetAreas, zoneAt } from './src/electrics.js';
 import { isNewer } from './electron/updates.js';
 import { BY_TYPE, TILTS, parts, tiltDims, tvDims, tvInches } from './src/furniture.js';
 import { solid } from './src/solids.js';
-import { area, wallInfo, outerPoints, wallCells, railSegments, centroid, pointInPolygon, itemCorners, inItem, itemExtent, linkWalls, interiorPoint, bayOutline, sunPosition, sunTimes, thicknessAt, wallQuads, solarTime, labelSpot, dist, shorten } from './src/geom.js';
+import { area, wallInfo, outerPoints, wallCells, wallRails, railGap, railSegments, centroid, pointInPolygon, itemCorners, inItem, itemExtent, linkWalls, interiorPoint, bayOutline, sunPosition, sunTimes, thicknessAt, wallQuads, solarTime, labelSpot, dist, shorten } from './src/geom.js';
 import { stand } from './src/stacking.js';
 import { painted, columns } from './src/compare.js';
 import { exampleHome } from './src/example.js';
@@ -40,6 +40,19 @@ assert.ok(cells.every(c => c.v1 <= 90 || c.v0 >= 90), 'cells straddle the dado l
 const win = { type: 'window', offset: 250, width: 100, height: 100, sill: 100 };
 assert.deepEqual(railSegments(400, 240, [door, win], 86, 94), [[0, 100], [180, 400]]);
 assert.deepEqual(railSegments(400, 240, [win], 80, 99), [[0, 400]]);
+
+// furniture is held off a wall by its rail, only where the two meet
+{
+  const room = { height: 240, points: sq, walls: sq.map((_, i) => ({ openings: i ? [] : [door], dado: { on: i !== 2, height: 200, noRail: i === 3 } })) };
+  const rails = wallRails(room, room.walls), top = wallInfo(sq)[0], gap = (x, h, more) => railGap({ x, y: 30, w: 60, d: 60, h, rot: 0, ...more }, top, rails[0]);
+  assert.deepEqual(rails.map(Boolean), [true, true, false, false], 'only where there’s a rail');
+  assert.equal(gap(300, 220), 2, 'a tall wardrobe');
+  assert.equal(gap(300, 196), 0, 'under it');
+  assert.equal(gap(300, 20, { elev: 204 }), 0, 'over it');
+  assert.equal(gap(300, 20, { elev: 190 }), 2, 'hung across it');
+  assert.equal(gap(140, 220, { w: 80 }), 0, 'in the doorway, where it stops');
+  assert.equal(gap(140, 220, { w: 90 }), 2, 'wider than the doorway');
+}
 
 // a 200x100 item turned 90° occupies 100 wide, 200 deep
 const sofa = { x: 0, y: 0, w: 200, d: 100, rot: 90 };

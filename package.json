@@ -1,8 +1,8 @@
 {
   "name": "home-planner",
   "productName": "Home Planner",
-  "version": "1.7.4",
-  "buildNumber": 104,
+  "version": "1.7.5",
+  "buildNumber": 105,
   "description": "Plan and decorate rooms in 2D and 3D",
   "homepage": "https://github.com/AaronF/home-planner#readme",
   "bugs": "https://github.com/AaronF/home-planner/issues",
@@ -33,7 +33,7 @@
   },
   "build": {
     "appId": "app.homeplanner",
-    "buildVersion": "104",
+    "buildVersion": "105",
     "files": [
       "dist/**",
       "electron/**"
